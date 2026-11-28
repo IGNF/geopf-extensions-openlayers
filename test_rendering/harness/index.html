@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tests de rendu - geopf-extensions-openlayers</title>
+    <style id="harness-style">
+        html, body { margin: 0; padding: 0; background: #fff; }
+        /* zone photographiée : taille fixée par le scénario */
+        #stage { position: relative; display: block; overflow: hidden; background: #fff; }
+        #widget-alone { position: relative; width: 100%; height: 100%; padding: 16px; box-sizing: border-box; }
+        /* fond neutre : la carte n'a aucune couche, ce fond permet de voir le widget "posé" sur la carte */
+        #map { position: relative; background: #dde4ea; }
+        /* carte "en coulisse" pour le mode alone (taille réelle mais hors écran) */
+        #map-offscreen { position: absolute; left: -10000px; top: 0; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <div id="stage">
+        <div id="widget-alone" hidden></div>
+        <div id="map" hidden></div>
+    </div>
+    <div id="map-offscreen"></div>
+
+    <script>
+        (async function () {
+            var params = new URLSearchParams(location.search);
+            var theme = params.get("theme") === "dsfr" ? "dsfr" : "classic";
+            var scenario = params.get("scenario");
+            var mode = params.get("mode") === "alone" ? "alone" : "map";
+
+            window.__renderState = "loading";
+            document.documentElement.dataset.theme = theme;
+            if (theme === "dsfr") {
+                document.documentElement.setAttribute("data-fr-theme", "light");
+                document.documentElement.setAttribute("data-fr-scheme", "light");
+            }
+
+            function css (href) {
+                return new Promise(function (resolve, reject) {
+                    var link = document.createElement("link");
+                    link.rel = "stylesheet";
+                    link.href = href;
+                    link.onload = resolve;
+                    link.onerror = function () { reject(new Error("CSS introuvable : " + href)); };
+                    // avant le <style> du harness pour que celui-ci garde la main sur #stage
+                    document.head.insertBefore(link, document.getElementById("harness-style"));
+                });
+            }
+            function js (src) {
+                return new Promise(function (resolve, reject) {
+                    var s = document.createElement("script");
+                    s.src = src;
+                    s.onload = resolve;
+                    s.onerror = function () { reject(new Error("JS introuvable : " + src)); };
+                    document.head.appendChild(s);
+                });
+            }
+
+            try {
+                // même ordre que les samples de la librairie :
+                // ol -> (dsfr) -> thème -> CSS communes des widgets
+                await css("/dist/ol.css");
+                if (theme === "dsfr") {
+                    await css("/node_modules/@gouvfr/dsfr/dist/dsfr.css");
+                    await css("/node_modules/@gouvfr/dsfr/dist/utility/icons/icons.css");
+                    await css("/dist/dsfr.css");
+                } else {
+                    await css("/dist/classic.css");
+                }
+                await css("/dist/harness.css");
+                await js("/dist/harness.js");
+                await window.Harness.render({ scenario: scenario, mode: mode });
+            } catch (e) {
+                window.__renderError = String(e);
+                window.__renderState = "error";
+            }
+        })();
+    </script>
+</body>
+</html>
