@@ -3,6 +3,19 @@
 Tests de rendu visuel des widgets de `geopf-extensions-openlayers` pour les thèmes **Classic** et **DSFR**.
 Ce répertoire est autonome : commandes, `package.json`, résultats et images de référence y sont tous.
 
+## Prérequis
+
+Les tests utilisent les artefacts **construits par le projet** : le répertoire `dist/` du projet doit exister
+(`dist/bundle/GpfExtOL.js`, `GpfExtOL.css`, `Classic.css`, `Dsfr.css`). Sinon le serveur de test s'arrête avec un message explicite.
+
+```bash
+# à la racine du projet
+npm install
+npm run build          # produit dist/bundle et dist/modules
+```
+
+À refaire après toute modification de `src/` ou des CSS : les tests ne reconstruisent rien.
+
 ## Lancer les tests
 
 ```bash
@@ -21,10 +34,9 @@ npm run test                        # compare le rendu aux images de référence
 | `npm run test -- -g "Zoom"` | un seul widget (filtre sur le libellé) |
 | `npm run test:ui` | mode interactif Playwright |
 | `npm run report` | ouvre le rapport HTML (`results/report`) |
-| `npm run build` | construit seulement `dist/` (fait automatiquement par les tests) |
-| `npm run clean` | supprime `dist/` et `results/` (les références sont conservées) |
+| `npm run clean` | supprime `results/` (les références sont conservées) |
 
-Le build (esbuild) et un serveur statique sont lancés automatiquement par la config Playwright.
+Un serveur statique est lancé automatiquement par la config Playwright.
 Le port se change avec `RENDERING_PORT` (défaut 4173).
 
 ## Ce qui est testé
@@ -45,16 +57,42 @@ En cas d'écart, l'image obtenue et le diff sont dans `results/artifacts/` et da
 
 ```
 test_rendering/
-  scenarios/    tous les scénarios dans widgets.js, helpers.mjs = utilitaires d interaction, index.mjs = registre
-  harness/      page de test (index.html) et point d'entrée du bundle (entry.js)
-  scripts/      build.mjs (esbuild), serve.mjs (serveur statique), clean.mjs
+  scenarios/    tous les scénarios dans widgets.js, helpers.mjs = utilitaires d'interaction,
+                mocks.mjs = services simulés, index.mjs = registre
+  harness/      page de test (index.html) et module qui monte la carte et le widget (harness.js)
+  scripts/      serve.mjs (serveur statique), clean.mjs
   tests/        widgets.spec.mjs (génère les tests à partir des scénarios)
+  data/         données de test (config du Catalogue)
   references/   images de référence (versionnées)
-  dist/ results/  générés (ignorés par git)
+  results/      généré (ignoré par git)
 ```
 
-Les CSS des thèmes sont construites à partir des listes de `build/webpack/extend.themes.webpack.js` :
-un nouveau fichier CSS ajouté à un thème est pris en compte sans modifier ces tests.
+La page de test charge, dans le même ordre que les samples du projet : `ol.css`, (DSFR : `dsfr.css`, `icons.css`),
+`dist/bundle/Classic.css` ou `Dsfr.css`, `dist/bundle/GpfExtOL.css`, puis `ol.js`, `GpServices-src.js` et `dist/bundle/GpfExtOL.js`.
+Les widgets testés sont ceux de `ol.control.*` (ex. `GeoportalZoom`, `GeoportalMousePosition`).
+
+## Données, services simulés et interactions
+
+- **Données** : `data/` est servi par le serveur de test. `data/config-catalog.json` alimente le widget Catalogue
+  (option `configuration : { urls : ["/data/config-catalog.json"] }`). Les thèmes du scénario `catalog-categories`
+  correspondent aux thématiques de ce fichier.
+- **Services simulés** (`scenarios/mocks.mjs`) : le réseau est coupé, les appels aux services de la Géoplateforme sont
+  interceptés et reçoivent une réponse déterministe au format réel :
+  `mockAltimetry` (profil altimétrique), `mockIsochrone` (isochrone / isodistance), `mockRoute` (itinéraire).
+  Un scénario déclare ses mocks avec `mocks : mockXxx` (ou `async (page) => {...}`).
+- **Étapes d'interaction** : un scénario peut définir `steps : [{ name, run, modes }]`. Les étapes sont cumulatives,
+  chacune est suivie d'une capture `<id>-<mode>-<name>`. `modes : ["map"]` réserve l'étape au mode « sur une carte »
+  (la saisie de points sur la carte est impossible en mode « seul », où la carte est hors écran).
+  Les helpers `clickInStage`, `dblclickInStage`… sont dans `scenarios/helpers.mjs`.
+
+Scénarios avec saisie sur la carte :
+
+| Widget | Interaction |
+|---|---|
+| ElevationPath | tracé de 2 points (clic, double-clic) puis profil |
+| Isocurve | point d'origine, durée de 30 min puis calcul ; retour au formulaire, distance de 3 km puis calcul |
+| Route | départ et arrivée pointés sur la carte puis calcul |
+| Catalog | onglet Données, puis sous-catégories Thème / Producteur / Autres |
 
 ## Couches
 
@@ -69,24 +107,35 @@ Créer un scénario dans `scenarios/` (voir la description du format dans `scena
 registre, puis `npm run test:update -- -g "<libellé>"` et vérifier visuellement les images générées.
 Un widget à bouton + panneau se déclare en quelques lignes avec `panelWidget({...})`.
 
-## Références et environnement
+## Références et polices
 
-Le rendu du texte dépend du système (polices, anti-crénelage), surtout en thème Classic (polices système ;
-DSFR charge Marianne depuis `node_modules`). Les références portent donc le suffixe de plateforme
-(`-linux`, `-darwin`, `-win32`). Pour des références reproductibles, les générer et les comparer dans le même
-environnement (idéalement la CI, ou une image `mcr.microsoft.com/playwright`).
+Les polices sont **figées** pour que les captures ne dépendent pas des polices installées sur le poste :
+
+- `harness/fonts.css` redéfinit les noms de polices demandés par le thème Classic (Helvetica Neue, Arial, Helvetica,
+  Verdana, Open Sans) et le serif par défaut avec Liberation Sans / Liberation Serif (`harness/fonts/`, licence SIL OFL).
+  Marianne (DSFR) est chargée depuis `node_modules`.
+- Le harness fige la police par défaut des canvas 2D (voir `harness/harness.js`), car le profil altimétrique mesure
+  ses graduations avec une police canvas invalide qui retombait sur la police générique du système.
+- La grille de tuiles du scénario `layerswitcher-layers` est dessinée sans étiquettes.
+
+Vérification : la suite complète passe à l'identique avec deux configurations de polices système très différentes.
+
+Le rendu dépend encore du système pour l'anti-crénelage et le moteur de rendu du navigateur : les références portent
+le suffixe de plateforme (`-linux`, `-darwin`, `-win32`) et il faut les générer sur la plateforme où l'on compare.
+Sur une plateforme sans références : `npm run test:update` une première fois (chromium de Playwright).
 
 ## Dépendances
 
-`package.json` reprend les dépendances de la librairie (le build avertit si une version diverge de celle du
-`package.json` racine) : `ol`, `geoportal-access-lib`, `@gouvfr/dsfr`, etc.
+`package.json` ne contient que ce que la page charge hors `dist/` : `ol` (global `ol` et `ol.css`), `geoportal-access-lib`
+(global `Gp`), `@gouvfr/dsfr` et Playwright. Garder `ol` et `geoportal-access-lib` alignés sur le projet.
 
 ## Limites connues
 
 - Non couverts : Panoramax (script externe), Attribution (rien à afficher sans couche), Export (dépend d'un autre
   widget), ContextMenu, Editor, LocationSelector.
 - Légendes et Territoires sont testés en DSFR uniquement : le thème Classic les masque (`display: none`).
-- Le Catalogue dépend de la configuration Géoplateforme (réseau) : son panneau est vide ici.
+- Catalogue : l'onglet « Fonds de carte » est vide (aucune couche du JSON n'a la propriété `base`).
+- Isocurve, Route, ElevationPath : les résultats viennent de services simulés (valeurs fictives mais déterministes).
 - Mesures : le clic sur le bouton active l'outil, il n'y a pas de panneau à ouvrir.
 - ControlList : testé avec `sortable: true` (sans cette option, l'ouverture du panneau lève une exception).
 - MousePosition : l'altitude est désactivée (pas de réseau).

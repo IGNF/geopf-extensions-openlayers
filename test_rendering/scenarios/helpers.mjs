@@ -42,3 +42,38 @@ export function panelWidget (def) {
         }
     }, def);
 }
+
+/** Coordonnées page d'un point exprimé dans la zone photographiée. */
+export async function stagePoint (stage, x, y) {
+    const box = await stage.boundingBox();
+    return [box.x + x, box.y + y];
+}
+
+/** Clic à une position relative à la zone photographiée (le pointeur s'y déplace d'abord). */
+export async function clickInStage (page, stage, x, y) {
+    const [px, py] = await stagePoint(stage, x, y);
+    await page.mouse.move(px, py, { steps : 4 });
+    await page.mouse.click(px, py);
+}
+
+/** Double-clic à une position relative à la zone photographiée. */
+export async function dblclickInStage (page, stage, x, y) {
+    const [px, py] = await stagePoint(stage, x, y);
+    await page.mouse.dblclick(px, py);
+}
+
+/** Attend que la vue de la carte ne bouge plus (animation, recentrage...). */
+export async function settleView (page) {
+    await page.waitForFunction(() => !window.__map || (!window.__map.getView().getAnimating() && !window.__map.getView().getInteracting()));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+/**
+ * Saisie d'un point sur la carte : clic sur le picto "pointer un lieu sur la carte" puis clic sur la carte,
+ * puis attente de la stabilité de la vue (la carte peut se recentrer après la saisie).
+ */
+export async function pickOnMap (page, stage, buttonSelector, x, y) {
+    await stage.locator(buttonSelector).first().click();
+    await clickInStage(page, stage, x, y);
+    await settleView(page);
+}

@@ -6,6 +6,8 @@ export default defineConfig({
     testDir : "./tests",
     // tout ce qui est généré par les tests reste dans results/
     outputDir : "./results/artifacts",
+    // les scénarios à plusieurs étapes (Isocurve : 5 captures) peuvent dépasser 30 s sur une machine chargée
+    timeout : 90_000,
     // images de référence : references/<theme>/<nom>-<plateforme>.png
     snapshotPathTemplate : "{snapshotDir}/{projectName}/{arg}-{platform}{ext}",
     snapshotDir : "./references",
@@ -44,9 +46,9 @@ export default defineConfig({
         { name : "classic", metadata : { theme : "classic" } },
         { name : "dsfr", metadata : { theme : "dsfr" } }
     ],
-    // build de la librairie + serveur statique, lancés automatiquement
+    // serveur statique (harness + dist du projet), lancé automatiquement
     webServer : {
-        command : "node scripts/build.mjs && node scripts/serve.mjs",
+        command : "node scripts/serve.mjs",
         url : `http://127.0.0.1:${port}/harness/index.html`,
         reuseExistingServer : false,
         timeout : 120_000,

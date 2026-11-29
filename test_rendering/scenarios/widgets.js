@@ -7,7 +7,11 @@
  *
  * Le format d'un scénario est décrit dans index.mjs.
  */
-import { panelWidget, openPanel, moveMouseInStage } from "./helpers.mjs";
+import { panelWidget, openPanel, moveMouseInStage, clickInStage, dblclickInStage, stagePoint, pickOnMap, settleView } from "./helpers.mjs";
+import { mockAltimetry, mockIsochrone, mockRoute } from "./mocks.mjs";
+
+// configuration des couches (même format que le service de configuration), servie par le serveur de test
+const CATALOG_CONFIG_URL = "/data/config-catalog.json";
 
 export default [
     {
@@ -36,7 +40,7 @@ export default [
     {
         id : "mouseposition",
         label : "Coordonnées de la souris",
-        control : "MousePosition",
+        control : "GeoportalMousePosition",
         position : "bottom-left",
         // le pointeur doit rester sur la carte pour afficher des coordonnées
         keepPointer : true,
@@ -65,8 +69,7 @@ export default [
         }),
         aloneSize : { width : 720, height : 520 }
     }),
-    // même widget, avec une carte qui porte des couches 
-    // (hors réseau : grille de tuiles + vecteurs)
+    // même widget, avec une carte qui porte des couches (hors réseau : grille de tuiles + vecteurs)
     panelWidget({
         id : "layerswitcher-layers",
         label : "Gestionnaire de couches (avec couches)",
@@ -78,13 +81,77 @@ export default [
         }),
         aloneSize : { width : 720, height : 520 }
     }),
+    // Catalogue, configuration simple : une seule catégorie "Données" (options par défaut),
+    // alimentée par le fichier data/config-catalog.json (servi localement, aucun réseau)
     panelWidget({
         id : "catalog",
-        label : "Catalogue",
+        label : "Catalogue (configuration simple)",
         control : "Catalog",
-        position : "top-right",
-        aloneSize : { width : 720, height : 520 },
-        mapSize : { width : 720, height : 720 }
+        options : {
+            configuration : { urls : [CATALOG_CONFIG_URL] }
+        },
+        position : "top-left",
+        aloneAnchor : "20%",
+        aloneSize : { width : 720, height : 620 },
+        mapSize : { width : 720, height : 620 }
+    }),
+    // Catalogue, configuration complexe (d'après pages-ol-catalog-modules-categories-1.html) :
+    // onglets "Fonds de carte" et "Données", cette dernière avec les sous-catégories
+    // Thème (sections), Producteur (sections) et Autres
+    panelWidget({
+        id : "catalog-categories",
+        label : "Catalogue (catégories thème et producteur)",
+        control : "Catalog",
+        options : {
+            configuration : { urls : [CATALOG_CONFIG_URL] },
+            titlePrimary : "Gérer vos couches de données",
+            titleSecondary : "",
+            categories : [
+                {
+                    title : "Fonds de carte",
+                    id : "base",
+                    filter : { field : "base", value : "true" }
+                },
+                {
+                    title : "Données",
+                    id : "data",
+                    items : [
+                        {
+                            title : "Thème",
+                            default : true,
+                            section : true,
+                            filter : {
+                                field : "thematic",
+                                // thèmes présents dans data/config-catalog.json
+                                // (l'exemple HTML utilise ["Hydrologie", "Agriculture", "Transports"])
+                                value : ["Carte de référence de la couverture terrestre", "Cadastre, aménagement"]
+                            }
+                        },
+                        {
+                            title : "Producteur",
+                            section : true,
+                            filter : { field : "producer", value : "*" }
+                        },
+                        {
+                            title : "Autres",
+                            section : false,
+                            filter : null
+                        }
+                    ]
+                }
+            ]
+        },
+        position : "top-left",
+        aloneAnchor : "20%",
+        aloneSize : { width : 720, height : 620 },
+        mapSize : { width : 720, height : 620 },
+        steps : [
+            { name : "open", run : ({ stage }) => openPanel(stage) },
+            // onglet "Données" : sous-catégories Thème / Producteur / Autres, regroupées en sections
+            { name : "theme", run : ({ stage }) => stage.locator("button.GPtabButton[data-category=data]").click() },
+            { name : "producer", run : ({ stage }) => stage.locator("label", { hasText : "Producteur" }).first().click() },
+            { name : "others", run : ({ stage }) => stage.locator("label", { hasText : "Autres" }).first().click() }
+        ]
     }),
     panelWidget({
         id : "drawing",
@@ -116,28 +183,112 @@ export default [
         position : "top-left",
         aloneSize : { width : 720, height : 520 }
     }),
+    // Profil altimétrique : saisie de 2 points sur la carte (clic puis double-clic) puis calcul du profil.
+    // Le service d'altimétrie est simulé (mocks.mjs). Étapes sur la carte uniquement (la carte du mode
+    // "seul" est hors écran).
     panelWidget({
         id : "elevationpath",
         label : "Profil altimétrique",
         control : "ElevationPath",
         position : "top-left",
-        aloneSize : { width : 720, height : 520 }
+        aloneSize : { width : 720, height : 520 },
+        mocks : mockAltimetry,
+        steps : [
+            { name : "open", run : ({ stage }) => openPanel(stage) },
+            {
+                name : "profile",
+                modes : ["map"],
+                async run ({ page, stage }) {
+                    // 1er point : clic ; 2e point : double-clic (fin du tracé)
+                    await clickInStage(page, stage, 470, 270);
+                    await page.mouse.move(...(await stagePoint(stage, 650, 400)), { steps : 6 });
+                    await dblclickInStage(page, stage, 650, 400);
+                    await settleView(page);
+                    await stage.getByText("Distance totale").first().waitFor({ state : "visible" });
+                }
+            }
+        ]
     }),
+    // Isochrone / isodistance : saisie d'un point (picto "pointer sur la carte" puis clic), paramètre
+    // pré-rempli (durée puis distance) et calcul. Le service d'isochrone est simulé (mocks.mjs).
     panelWidget({
         id : "isocurve",
         label : "Isochrone / isodistance",
         control : "Isocurve",
         position : "bottom-left",
         aloneSize : { width : 720, height : 720 },
-        mapSize : { width : 720, height : 720 }
+        mapSize : { width : 720, height : 720 },
+        mocks : mockIsochrone,
+        steps : [
+            { name : "open", run : ({ stage }) => openPanel(stage) },
+            {
+                // point d'origine + durée de 30 min
+                name : "time-filled",
+                modes : ["map"],
+                async run ({ page, stage }) {
+                    await pickOnMap(page, stage, "button.GPlocationOriginPointerImg", 540, 330);
+                    await stage.locator("input[id^=GPisochronValueChronInput1]").fill("0");
+                    await stage.locator("input[id^=GPisochronValueChronInput2]").fill("30");
+                }
+            },
+            {
+                name : "time-result",
+                modes : ["map"],
+                async run ({ stage }) {
+                    await stage.locator("input.GPsubmit").click();
+                    await stage.locator("[id^=GPisoResultsValueType]").waitFor({ state : "visible" });
+                }
+            },
+            {
+                // retour au formulaire (le point est conservé), mode distance : 3 km
+                name : "distance-filled",
+                modes : ["map"],
+                async run ({ stage }) {
+                    await stage.locator("[id^=GPisoResultsNew]").click();
+                    await stage.locator("label[for^=GPisochronChoiceAltDist]").click();
+                    await stage.locator("input[id^=GPisochronValueDistInput]").fill("3");
+                }
+            },
+            {
+                name : "distance-result",
+                modes : ["map"],
+                async run ({ stage }) {
+                    await stage.locator("input.GPsubmit").click();
+                    await stage.locator("[id^=GPisoResultsValueType]").waitFor({ state : "visible" });
+                }
+            }
+        ]
     }),
+    // Itinéraire : saisie du départ et de l'arrivée sur la carte puis calcul de l'itinéraire.
+    // Le service d'itinéraire est simulé (mocks.mjs).
     panelWidget({
         id : "route",
         label : "Itinéraire",
         control : "Route",
         position : "bottom-left",
         aloneSize : { width : 720, height : 720 },
-        mapSize : { width : 720, height : 720 }
+        mapSize : { width : 720, height : 720 },
+        mocks : mockRoute,
+        steps : [
+            { name : "open", run : ({ stage }) => openPanel(stage) },
+            {
+                // le départ est le 1er champ, l'arrivée le dernier (les étapes intermédiaires sont masquées)
+                name : "points",
+                modes : ["map"],
+                async run ({ page, stage }) {
+                    await pickOnMap(page, stage, "button[id^=GPlocationOriginPointerImg_1-]", 520, 560);
+                    await pickOnMap(page, stage, "button[id^=GPlocationOriginPointerImg_7-]", 660, 260);
+                }
+            },
+            {
+                name : "result",
+                modes : ["map"],
+                async run ({ stage }) {
+                    await stage.locator("input.GPsubmit").click();
+                    await stage.locator("[id^=GProuteResults]:visible, .GProuteResults:visible").first().waitFor({ state : "visible", timeout : 8000 });
+                }
+            }
+        ]
     }),
     panelWidget({
         id : "reversegeocode",

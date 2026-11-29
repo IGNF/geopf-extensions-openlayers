@@ -1,25 +1,34 @@
 /**
- * Point d'entrée du bundle navigateur des tests de rendu.
+ * Harness des tests de rendu (module ES chargé par index.html).
  *
- * Expose `window.Harness.render({ scenario, mode })` qui monte :
+ * Les globales `ol` et `Gp` et le bundle du projet (dist/bundle/GpfExtOL.js) sont chargés avant ce module :
+ * les widgets testés sont donc ceux construits par le projet, sous `ol.control.*`.
+ *
+ * Expose `window.Harness.render({ scenario, mode })` :
  *  - mode "alone" : le widget est rendu SEUL, dans un conteneur externe (option `target` d'OpenLayers).
- *                   Une carte sans couche existe en coulisse (hors écran) pour le fonctionnement du widget.
+ *                   Une carte sans couche existe en coulisse (hors écran) pour son fonctionnement.
  *  - mode "map"   : le widget est ajouté à une carte sans couche (aucun fond, donc aucun souci de montage/réseau).
  */
-import Map from "ol/Map.js";
-import View from "ol/View.js";
-import Feature from "ol/Feature.js";
-import Point from "ol/geom/Point.js";
-import Polygon from "ol/geom/Polygon.js";
-import TileLayer from "ol/layer/Tile.js";
-import VectorLayer from "ol/layer/Vector.js";
-import TileDebug from "ol/source/TileDebug.js";
-import VectorSource from "ol/source/Vector.js";
-import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style.js";
-import * as Gpf from "../../src/index.js";
-// définitions de projections (EPSG:2154...) : chargées par le module CRS dans les samples de la librairie
-import "../../src/packages/CRS/AutoLoadCRS.js";
-import { scenarios } from "../scenarios/index.mjs";
+import { scenarios } from "/scenarios/index.mjs";
+
+const ol = window.ol;
+
+// Police par défaut des canvas 2D : "10px sans-serif", donc la police générique du système.
+// Le profil altimétrique assigne `context.font = "400 10 Arial"` (valeur invalide, sans unité) pour mesurer
+// ses graduations : la valeur est ignorée et la mesure dépend de la police système, ce qui décale le tracé
+// d'un poste à l'autre. Pour des captures reproductibles, la police par défaut des canvas est figée ici
+// sur Arial (alias de Liberation Sans, voir fonts.css). N'affecte que les tests.
+const nativeGetContext = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+    const context = nativeGetContext.call(this, type, ...args);
+    if (context && type === "2d" && !context.__fontPinned) {
+        context.font = "10px Arial";
+        context.__fontPinned = true;
+    }
+    return context;
+};
+// classes des widgets : ol.control.GeoportalZoom, ol.control.LayerSwitcher...
+const Gpf = ol.control;
 
 // centre de la carte : Paris, EPSG:3857
 const CENTER = [259000, 6250000];
@@ -31,48 +40,48 @@ const ZOOM = 8;
  * Les propriétés `title` / `description` sont celles lues par le gestionnaire de couches.
  */
 const kit = {
-    Map, View, Feature, Point, Polygon, TileLayer, VectorLayer, VectorSource, TileDebug,
-    style : { Circle : CircleStyle, Fill, Stroke, Style },
+    ol,
     CENTER,
     ZOOM,
     /** Trois couches de démonstration : fond (grille), polygone, points. */
     demoLayers () {
         const [cx, cy] = CENTER;
-        const base = new TileLayer({
+        const base = new ol.layer.Tile({
             title : "Fond (grille de tuiles)",
             description : "Grille locale, sans réseau",
-            source : new TileDebug()
+            // grille sans étiquettes : le texte dessiné par OpenLayers dans le canvas utiliserait une police système
+            source : new ol.source.TileDebug({ template : " " })
         });
-        const zone = new VectorLayer({
+        const zone = new ol.layer.Vector({
             title : "Zone d'étude",
             description : "Polygone de démonstration",
             opacity : 0.7,
-            source : new VectorSource({
-                features : [new Feature(new Polygon([[
+            source : new ol.source.Vector({
+                features : [new ol.Feature(new ol.geom.Polygon([[
                     [cx - 60000, cy - 40000], [cx + 60000, cy - 40000],
                     [cx + 60000, cy + 40000], [cx - 60000, cy + 40000], [cx - 60000, cy - 40000]
                 ]]))]
             }),
-            style : new Style({
-                fill : new Fill({ color : "rgba(0, 99, 203, 0.25)" }),
-                stroke : new Stroke({ color : "#0063cb", width : 2 })
+            style : new ol.style.Style({
+                fill : new ol.style.Fill({ color : "rgba(0, 99, 203, 0.25)" }),
+                stroke : new ol.style.Stroke({ color : "#0063cb", width : 2 })
             })
         });
-        const points = new VectorLayer({
+        const points = new ol.layer.Vector({
             title : "Points d'intérêt",
             description : "Points de démonstration",
-            source : new VectorSource({
+            source : new ol.source.Vector({
                 features : [
-                    new Feature(new Point([cx - 30000, cy])),
-                    new Feature(new Point([cx, cy + 15000])),
-                    new Feature(new Point([cx + 30000, cy - 10000]))
+                    new ol.Feature(new ol.geom.Point([cx - 30000, cy])),
+                    new ol.Feature(new ol.geom.Point([cx, cy + 15000])),
+                    new ol.Feature(new ol.geom.Point([cx + 30000, cy - 10000]))
                 ]
             }),
-            style : new Style({
-                image : new CircleStyle({
+            style : new ol.style.Style({
+                image : new ol.style.Circle({
                     radius : 7,
-                    fill : new Fill({ color : "#e1000f" }),
-                    stroke : new Stroke({ color : "#fff", width : 2 })
+                    fill : new ol.style.Fill({ color : "#e1000f" }),
+                    stroke : new ol.style.Stroke({ color : "#fff", width : 2 })
                 })
             })
         });
@@ -87,19 +96,17 @@ function byId (id) {
 function createMap (target, size, layers) {
     target.style.width = size.width + "px";
     target.style.height = size.height + "px";
-    const map = new Map({
+    return new ol.Map({
         target,
         layers : layers || [],
         // aucun contrôle par défaut : seul le widget testé est visible
         controls : [],
-        view : new View({
+        view : new ol.View({
             center : CENTER,
             zoom : ZOOM,
-            // pas d'animation : rendu déterministe
             constrainResolution : false
         })
     });
-    return map;
 }
 
 function nextFrame () {
@@ -156,9 +163,13 @@ async function render ({ scenario : id, mode }) {
             placement = { position : scenario.position || "top-left" };
         }
 
+        const Ctor = scenario.control ? Gpf[scenario.control] : null;
+        if (!scenario.create && !Ctor) {
+            throw new Error("widget introuvable dans le bundle du projet : ol.control." + scenario.control);
+        }
         const control = scenario.create
             ? scenario.create(Gpf, placement, { map })
-            : new Gpf[scenario.control](Object.assign({}, scenario.options, placement));
+            : new Ctor(Object.assign({}, scenario.options, placement));
 
         map.addControl(control);
 
@@ -168,8 +179,8 @@ async function render ({ scenario : id, mode }) {
             alone.appendChild(control.element);
         }
         // Mode "alone" : les widgets sont conçus pour être ancrés dans la carte (top/right/bottom/left
-        // du thème). On les ramène à un point d'ancrage unique, au milieu de la zone, pour que le
-        // bouton et son panneau (qui s'ouvre d'un côté ou de l'autre selon le thème) restent visibles.
+        // du thème). On les ramène à un point d'ancrage unique pour que le bouton et son panneau
+        // (qui s'ouvre d'un côté ou de l'autre selon le thème) restent visibles.
         if (mode === "alone" && control.element) {
             Object.assign(control.element.style, {
                 position : "absolute",
@@ -195,6 +206,9 @@ async function render ({ scenario : id, mode }) {
 
         await mapRendered(map);
         if (document.fonts && document.fonts.ready) {
+            // charge explicitement les polices figées utilisées par les thèmes, puis attend leur disponibilité
+            await Promise.all(["16px Arial", "bold 16px Arial", "16px 'Helvetica Neue'", "16px 'Times New Roman'"]
+                .map((f) => document.fonts.load(f).catch(() => null)));
             await document.fonts.ready;
         }
         await nextFrame();

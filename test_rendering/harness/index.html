@@ -59,18 +59,26 @@
             }
 
             try {
-                // même ordre que les samples de la librairie :
-                // ol -> (dsfr) -> thème -> CSS communes des widgets
-                await css("/dist/ol.css");
+                // même ordre que les samples de la librairie (partials-ol-bundle[-dsfr]-head) :
+                // ol -> (dsfr) -> thème du projet -> CSS du bundle -> scripts
+                await css("/harness/fonts.css");
+                await css("/node_modules/ol/ol.css");
                 if (theme === "dsfr") {
                     await css("/node_modules/@gouvfr/dsfr/dist/dsfr.css");
                     await css("/node_modules/@gouvfr/dsfr/dist/utility/icons/icons.css");
-                    await css("/dist/dsfr.css");
+                    await css("/dist/bundle/Dsfr.css");
                 } else {
-                    await css("/dist/classic.css");
+                    await css("/dist/bundle/Classic.css");
                 }
-                await css("/dist/harness.css");
-                await js("/dist/harness.js");
+                await css("/dist/bundle/GpfExtOL.css");
+
+                // OpenLayers (global `ol`), services Géoplateforme (global `Gp`), puis le bundle du projet
+                await js("/node_modules/ol/dist/ol.js");
+                await js("/node_modules/geoportal-access-lib/dist/GpServices-src.js");
+                await js("/dist/bundle/GpfExtOL.js");
+
+                // le harness (module ES) importe les scénarios tels quels
+                await import("/harness/harness.js");
                 await window.Harness.render({ scenario: scenario, mode: mode });
             } catch (e) {
                 window.__renderError = String(e);

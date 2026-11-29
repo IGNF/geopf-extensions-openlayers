@@ -14,6 +14,9 @@
  *   layers    : (kit) => [layers]   // couches de la carte (navigateur). `kit` : classes OpenLayers,
  *                                   // kit.demoLayers() = couches de démonstration sans réseau. Défaut : aucune
  *   setup     : async ({ Gpf, map, control, mode })   // exécuté dans le navigateur
+ *   steps     : [{ name, run({ page, stage, mode }), modes?: ["map"], keepPointer? }]   // interactions successives (cumulatives),
+ *                                   // une capture "<id>-<mode>-<name>" après chacune (remplace `interact`)
+ *   mocks     : async (page)        // réponses simulées des services (page.route), installées avant le chargement
  *   interact  : async ({ page, stage, mode })         // exécuté par Playwright
  *   interactionName : suffixe de la capture après interaction (défaut "interaction")
  *   aloneAnchor / aloneFullHeight : ancrage horizontal (défaut 28%) et pleine hauteur du widget en mode seul
