@@ -1,0 +1,16 @@
+/* Icônes partagées du bouton créé par DOMUtils.createCopyButton. */
+.gpf-btn-icon-copy-result {
+    margin: auto;
+    box-shadow: none;
+}
+
+.gpf-btn-icon-copy-result:not(.GPcopiedLocation)::after {
+    -webkit-mask: url("../Controls/ReverseGeocoding/img/dsfr/copy.svg") center no-repeat;
+    mask: url("../Controls/ReverseGeocoding/img/dsfr/copy.svg") center no-repeat;
+}
+
+.gpf-btn-icon-copy-result.GPcopiedLocation::after {
+    -webkit-mask: url("../Controls/ReverseGeocoding/img/dsfr/check-fill.svg") center no-repeat;
+    mask: url("../Controls/ReverseGeocoding/img/dsfr/check-fill.svg") center no-repeat;
+    mask-size: 70%;
+}

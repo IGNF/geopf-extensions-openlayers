@@ -1,4 +1,5 @@
 import checkDsfr from "../Utils/CheckDsfr";
+import DOMUtils from "../../Utils/DOMUtils";
 
 var ReverseGeocodeDOM = {
 
@@ -178,31 +179,12 @@ var ReverseGeocodeDOM = {
                 });
             }
     
-            // Copy result button
-            var copyResultButton = document.createElement("button");
-            copyResultButton.type = "button";
-            copyResultButton.id = this._addUID("GPreverseGeocodedLocationResultCopy_" + id);
-            copyResultButton.setAttribute("data-text-geolocate", div.innerHTML);
-            copyResultButton.setAttribute("title", "Copier le résultat");
-            copyResultButton.classList.add("gpf-btn-icon-copy-result", "fr-btn", "fr-btn--tertiary", "gpf-btn", "gpf-btn--tertiary", "gpf-btn-icon");
-    
-            if (copyResultButton.addEventListener) {
-                copyResultButton.addEventListener("click", function (e) {
-                    if (typeof context.onReverseGeocodingResultCopyButtonClick === "function") {
-                        context.onReverseGeocodingResultCopyButtonClick(e);
-                        copyResultButton.classList.add("GPcopiedLocation");
-                        setTimeout(() => {
-                            copyResultButton.classList.remove("GPcopiedLocation");
-                        }, 1000); 
-                    }
-                });
-            } else if (copyResultButton.attachEvent) {
-                copyResultButton.attachEvent("onclick", function (e) {
-                    if (typeof context.onReverseGeocodingResultCopyButtonClick === "function") {
-                        context.onReverseGeocodingResultCopyButtonClick(e);
-                    }
-                });
-            }
+            // Copier le texte affiché, sans les balises HTML de la description.
+            // L'utilitaire gère la copie, la coche et les annonces accessibles.
+            var copyResultButton = DOMUtils.createCopyButton({
+                id : this._addUID("GPreverseGeocodedLocationResultCopy_" + id),
+                text : div.textContent
+            });
             resultDiv.appendChild(div);
             resultDiv.appendChild(copyResultButton);
         }
