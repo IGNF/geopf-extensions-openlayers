@@ -1,5 +1,5 @@
 import LayerImport from "../LayerImport/LayerImport";
-import DOMUtils from "../../Utils/DOMUtils";
+import CopyButton from "../../UI/CopyButton";
 
 var title = "contextMenu";
 
@@ -124,7 +124,7 @@ var ContextMenuDOM = {
         row.appendChild(text);
 
         // Réutiliser le bouton du géocodage inverse avec les annonces propres aux coordonnées.
-        var copyButton = DOMUtils.createCopyButton({
+        var copyButton = CopyButton.create({
             text : latitude + ", " + longitude,
             label : "Copier les coordonnées",
             successMessage : "Coordonnées copiées",

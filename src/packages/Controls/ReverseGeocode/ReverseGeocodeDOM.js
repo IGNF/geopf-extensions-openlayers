@@ -1,5 +1,5 @@
 import checkDsfr from "../Utils/CheckDsfr";
-import DOMUtils from "../../Utils/DOMUtils";
+import CopyButton from "../../UI/CopyButton";
 
 var ReverseGeocodeDOM = {
 
@@ -181,7 +181,7 @@ var ReverseGeocodeDOM = {
     
             // Copier le texte affiché, sans les balises HTML de la description.
             // L'utilitaire gère la copie, la coche et les annonces accessibles.
-            var copyResultButton = DOMUtils.createCopyButton({
+            var copyResultButton = CopyButton.create({
                 id : this._addUID("GPreverseGeocodedLocationResultCopy_" + id),
                 text : div.textContent
             });

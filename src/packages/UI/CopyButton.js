@@ -1,12 +1,12 @@
-import "../CSS/Utils/DOMUtils.css";
+import "../CSS/UI/CopyButton.css";
 
 /**
- * @module DOMUtils
- * @description Fonctions partagées de création d'éléments DOM accessibles.
+ * @module CopyButton
+ * @description Élément d'interface : bouton accessible de copie dans le presse-papiers.
  */
-var DOMUtils = {
+var CopyButton = {
     /**
-     * Crée le bouton de copie utilisé par les résultats de géocodage inverse.
+     * Crée un bouton de copie.
      * Les classes partagées affichent une icône de copie, puis une coche pendant
      * une seconde uniquement après la réussite de l'écriture dans le presse-papiers.
      * Une zone de statut intégrée annonce le succès ou l'échec sans déplacer le focus.
@@ -20,7 +20,7 @@ var DOMUtils = {
      * @param {String} [options.errorMessage="Impossible de copier le résultat"] - Annonce d'échec.
      * @returns {HTMLButtonElement} Bouton natif utilisable à la souris et au clavier.
      */
-    createCopyButton : function (options) {
+    create : function (options) {
         var button = document.createElement("button");
         button.type = "button";
         if (options.id) {
@@ -62,4 +62,4 @@ var DOMUtils = {
     }
 };
 
-export default DOMUtils;
+export default CopyButton;
