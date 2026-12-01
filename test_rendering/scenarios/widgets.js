@@ -378,10 +378,14 @@ export default [
         // sans `sortable`, l'ouverture du panneau lève une exception (_controlsListStateSync non initialisé)
         options : { sortable : true },
         position : "top-right",
-        // la liste n'affiche que les contrôles "listable" de la carte
         setup : ({ Gpf, map }) => {
-            map.addControl(new Gpf.GeoportalZoom({ listable : true, position : "bottom-left" }));
-            map.addControl(new Gpf.GeoportalFullScreen({ listable : true, position : "bottom-right" }));
+            map.addControl(new Gpf.GeoportalZoom({ position : "bottom-left" }));
+            map.addControl(new Gpf.GeoportalFullScreen({ position : "bottom-right" }));
+            map.addControl(new Gpf.MeasureLength({ listable : true, position : "bottom-left" }));
+        },
+        async interact ({ stage }) {
+            await openPanel(stage);
+            await stage.locator('li[data-name="MeasureLength"]').waitFor({ state : "visible" });
         },
         aloneSize : { width : 720, height : 520 }
     }),

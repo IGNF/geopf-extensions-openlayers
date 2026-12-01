@@ -134,7 +134,6 @@ Sur une plateforme sans références : `npm run test:update` une première fois 
 - Non couverts : Panoramax (script externe), Attribution (rien à afficher sans couche), Export (dépend d'un autre
   widget), ContextMenu, Editor, LocationSelector.
 - Légendes et Territoires sont testés en DSFR uniquement : le thème Classic les masque (`display: none`).
-- Catalogue : l'onglet « Fonds de carte » est vide (aucune couche du JSON n'a la propriété `base`).
 - Isocurve, Route, ElevationPath : les résultats viennent de services simulés (valeurs fictives mais déterministes).
 - Mesures : le clic sur le bouton active l'outil, il n'y a pas de panneau à ouvrir.
 - ControlList : testé avec `sortable: true` (sans cette option, l'ouverture du panneau lève une exception).
