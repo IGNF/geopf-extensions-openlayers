@@ -10,8 +10,10 @@
 import { panelWidget, openPanel, moveMouseInStage, clickInStage, dblclickInStage, stagePoint, pickOnMap, settleView } from "./helpers.mjs";
 import { mockAltimetry, mockIsochrone, mockRoute } from "./mocks.mjs";
 
-// configuration des couches (même format que le service de configuration), servie par le serveur de test
+// configuration des couches
 const CATALOG_CONFIG_URL = "/data/config-catalog.json";
+// configuration des territoires
+const TERRITORIES_CONFIG_URL = "/data/config-territories.json";
 
 export default [
     {
@@ -341,7 +343,31 @@ export default [
         themes : ["dsfr"],
         label : "Territoires",
         control : "Territories",
-        options : { panel : true, auto : false, direction : "vertical" },
+        options : { 
+            upload : {
+                active : true,
+                title : "Configuration de l'outil",
+                description : "Modifier la configuration"
+            },
+            view : {
+                active : true,
+                title : "Gérer les vues",
+                description : "Modifier la vue"
+            },
+            auto : false,
+            thumbnail : false,
+            reduce : false,
+            tiles : 0
+        },
+        // l'option `territories` attend un tableau (pas une URL) : on charge la configuration
+        // puis on l'injecte dans le widget
+        setup : async ({ control }) => {
+            const response = await fetch(TERRITORIES_CONFIG_URL);
+            if (!response.ok) {
+                throw new Error("configuration des territoires introuvable : " + TERRITORIES_CONFIG_URL);
+            }
+            control.setTerritories(await response.json());
+        },
         position : "bottom-left",
         aloneSize : { width : 720, height : 520 }
     }),
