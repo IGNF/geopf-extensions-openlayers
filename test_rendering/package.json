@@ -1,0 +1,29 @@
+{
+  "name": "geopf-extensions-openlayers-test-rendering",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tests de rendu (Playwright) des widgets geopf-extensions-openlayers pour les thèmes Classic et DSFR",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "npm install && npx playwright install chromium",
+    "serve": "node scripts/serve.mjs",
+    "test": "playwright test",
+    "test:classic": "playwright test --project=classic",
+    "test:dsfr": "playwright test --project=dsfr",
+    "test:update": "playwright test --update-snapshots",
+    "test:update:classic": "playwright test --project=classic --update-snapshots",
+    "test:update:dsfr": "playwright test --project=dsfr --update-snapshots",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report results/report",
+    "clean": "node scripts/clean.mjs"
+  },
+  "devDependencies": {
+    "@gouvfr/dsfr": "1.14.4",
+    "@playwright/test": "1.63.0",
+    "geoportal-access-lib": "3.4.7",
+    "ol": "^10.8.0"
+  }
+}
