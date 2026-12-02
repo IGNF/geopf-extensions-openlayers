@@ -1,4 +1,5 @@
-import "../CSS/UI/CopyButton.css";
+// Feuille commune ; les feuilles de thème (Classic / DSFR) sont ajoutées par le build.
+import "../CSS/UI/CopyButton/GPFcopyButton.css";
 
 /**
  * @module CopyButton
