@@ -20,7 +20,8 @@ Extensions Géoplateforme pour OpenLayers, écrites en JavaScript ESM.
 ## Organisation du code
 
 - `src/packages/Controls/<Widget>/` : contrôles OpenLayers (`<Widget>.js`) et construction de leur DOM (`<Widget>DOM.js`)
-- `src/packages/UI/` : Éléments UI réutilisables d'un contrôle à l'autre, avec leurs styles dans `src/packages/CSS/UI/`
+- `src/packages/UI/` : Éléments UI réutilisables d'un contrôle à l'autre, avec leurs styles dans `src/packages/CSS/UI/<NomElement>/`
+- Styles : une feuille commune importée par le JS, et une feuille par thème (Classic, DSFR) ajoutée par le build dans [build/webpack/extend.themes.webpack.js](build/webpack/extend.themes.webpack.js)
 - `src/packages/Utils/` : utilitaires qui ne créent pas de DOM
 - `test/unit/` : tests `node --test` (`*.test.mjs`)
 
