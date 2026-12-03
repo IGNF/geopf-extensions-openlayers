@@ -69,18 +69,18 @@
 
                     map.addControl(toggle);
 
-                    toggleBtn = document.querySelector("#toggle-button");
+                    const toggleBtn = document.querySelector("#toggle-button");
                     toggleBtn.addEventListener("click", () => {
                         const bool = toggle.toggleActive();
                         console.log(`État toggle : ${bool ? "activé" : "désactivé"}`)
                     });
 
-                    activeForce = document.querySelector("#force-active");
+                    const activeForce = document.querySelector("#force-active");
                     activeForce.addEventListener("click", () => {
                         const bool = toggle.toggleActive(true);
                         console.log(`État toggle : ${bool ? "activé" : "désactivé"}`)
                     });
-                    deactiveForce = document.querySelector("#force-deactive");
+                    const deactiveForce = document.querySelector("#force-deactive");
                     deactiveForce.addEventListener("click", () => {
                         const bool = toggle.toggleActive(false);
                         console.log(`État toggle : ${bool ? "activé" : "désactivé"}`)
