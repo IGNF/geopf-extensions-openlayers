@@ -463,7 +463,7 @@ class CustomSelect extends DefaultInput {
         if (this.open) {
             const btnPos = this.inputContainer.getBoundingClientRect();
             // Positionne le conteneur en dessous du bouton
-            this.optionsContainer.style.top = (btnPos.height + btnPos.top) + "px";
+            // this.optionsContainer.style.top = (btnPos.height + btnPos.top) + "px";
             
             // Vérifie la hauteur de l'élément
             const { height, top, bottom } = this.optionsContainer.getBoundingClientRect();
