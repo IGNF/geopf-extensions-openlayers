@@ -1,0 +1,33 @@
+/* Élément UI CopyButton : thème Classic (UI/CopyButton.js). */
+/* L'icône est portée par ::after et non par le bouton : un masque sur le
+   bouton lui-même rognerait le contour de focus clavier. */
+.gpf-btn-icon-copy-result {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    cursor: pointer;
+}
+
+.gpf-btn-icon-copy-result::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #5E5E5E;
+    -webkit-mask: url("img/copy.svg") center no-repeat;
+    mask: url("img/copy.svg") center no-repeat;
+    -webkit-mask-size: 66%;
+    mask-size: 66%;
+}
+
+.gpf-btn-icon-copy-result.GPcopiedLocation::after {
+    -webkit-mask: url("img/check-fill.svg") center no-repeat;
+    mask: url("img/check-fill.svg") center no-repeat;
+    -webkit-mask-size: 66%;
+    mask-size: 66%;
+}

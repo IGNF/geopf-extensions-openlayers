@@ -10,6 +10,9 @@ module.exports = (env, argv) => {
                 // path.join(rootdir, "src", "packages", "CSS", "Iconify", "ri.css"),
                 path.join(rootdir, "src", "packages", "CSS", "GPFwaiting.css"),
                 path.join(rootdir, "src", "packages", "CSS", "GPFgeneralWidget.css"),
+                // Éléments UI
+                path.join(rootdir, "src", "packages", "CSS", "UI/CopyButton", "GPFcopyButtonStyle.css"),
+                // Controls
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Drawing", "GPFdrawingStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Attribution", "GPFattributionStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Editor", "GPFeditorStyle.css"),
@@ -48,6 +51,9 @@ module.exports = (env, argv) => {
                 // path.join(rootdir, "node_modules/@gouvfr/dsfr/dist/dsfr.css"),
                 // path.join(rootdir, "node_modules/@gouvfr/dsfr/dist/utility/icons/icons.css"),
                 path.join(rootdir, "src", "packages", "CSS", "DSFRgeneralWidget.css"),
+                // Éléments UI
+                path.join(rootdir, "src", "packages", "CSS", "UI/CopyButton", "DSFRcopyButtonStyle.css"),
+                // Controls
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Drawing", "DSFRdrawingStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Attribution", "DSFRattributionStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Editor", "DSFReditorStyle.css"),

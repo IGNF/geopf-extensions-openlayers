@@ -539,8 +539,7 @@ class ContextMenu extends Control {
         if (!isPointInfoOpen) {
             this.buttonPointInfoShow.click();
         }
-        var coordinate = document.createElement("div");
-        coordinate.innerHTML = clickedCoordinate[1].toFixed(6) + ", " + clickedCoordinate[0].toFixed(6);
+        var coordinate = this._createCoordinatesElement(clickedCoordinate);
         var address = document.createElement("div");
         var parcel = document.createElement("div");
         var altitude = document.createElement("div");
