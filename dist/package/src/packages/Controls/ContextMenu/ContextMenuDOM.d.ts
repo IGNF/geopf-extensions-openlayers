@@ -6,6 +6,7 @@ declare namespace ContextMenuDOM {
     function _createPointInfoPanelElement(): HTMLElement;
     function _createPointInfoPanelDivElement(): HTMLDivElement;
     function _createEntriesElement(): HTMLDivElement;
+    function _createCoordinatesElement(coordinate: Array<number>): HTMLElement;
     function _createPinDOMOverlay(ImgURL: any): HTMLDivElement;
 }
 //# sourceMappingURL=ContextMenuDOM.d.ts.map

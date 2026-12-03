@@ -1,0 +1,7 @@
+/* Élément UI CopyButton : styles communs à tous les thèmes (UI/CopyButton.js). */
+.gpf-btn-icon-copy-result {
+    flex-shrink: 0;
+    margin: auto;
+    box-shadow: none;
+}
+

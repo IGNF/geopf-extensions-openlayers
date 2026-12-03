@@ -1,0 +1,34 @@
+/* Élément UI CopyButton : thème Classic (UI/CopyButton.js). */
+/* L'icône est portée par ::after et non par le bouton : un masque sur le
+   bouton lui-même rognerait le contour de focus clavier. */
+.gpf-btn-icon-copy-result {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    cursor: pointer;
+}
+
+.gpf-btn-icon-copy-result::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #5E5E5E;
+    -webkit-mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiBmaWxsPSJjdXJyZW50Q29sb3IiPjxwYXRoIGQ9Ik02Ljk5OTggNlYzQzYuOTk5OCAyLjQ0NzcyIDcuNDQ3NTIgMiA3Ljk5OTggMkgxOS45OTk4QzIwLjU1MjEgMiAyMC45OTk4IDIuNDQ3NzIgMjAuOTk5OCAzVjE3QzIwLjk5OTggMTcuNTUyMyAyMC41NTIxIDE4IDE5Ljk5OTggMThIMTYuOTk5OFYyMC45OTkxQzE2Ljk5OTggMjEuNTUxOSAxNi41NDk5IDIyIDE1Ljk5MyAyMkg0LjAwNjY2QzMuNDUwNTkgMjIgMyAyMS41NTU0IDMgMjAuOTk5MUwzLjAwMjYgNy4wMDA4N0MzLjAwMjcgNi40NDgxMSAzLjQ1MjY0IDYgNC4wMDk0MiA2SDYuOTk5OFpNNS4wMDI0MiA4TDUuMDAwMTkgMjBIMTQuOTk5OFY4SDUuMDAyNDJaTTguOTk5OCA2SDE2Ljk5OThWMTZIMTguOTk5OFY0SDguOTk5OFY2WiI+PC9wYXRoPjwvc3ZnPg==') center no-repeat;
+    mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiBmaWxsPSJjdXJyZW50Q29sb3IiPjxwYXRoIGQ9Ik02Ljk5OTggNlYzQzYuOTk5OCAyLjQ0NzcyIDcuNDQ3NTIgMiA3Ljk5OTggMkgxOS45OTk4QzIwLjU1MjEgMiAyMC45OTk4IDIuNDQ3NzIgMjAuOTk5OCAzVjE3QzIwLjk5OTggMTcuNTUyMyAyMC41NTIxIDE4IDE5Ljk5OTggMThIMTYuOTk5OFYyMC45OTkxQzE2Ljk5OTggMjEuNTUxOSAxNi41NDk5IDIyIDE1Ljk5MyAyMkg0LjAwNjY2QzMuNDUwNTkgMjIgMyAyMS41NTU0IDMgMjAuOTk5MUwzLjAwMjYgNy4wMDA4N0MzLjAwMjcgNi40NDgxMSAzLjQ1MjY0IDYgNC4wMDk0MiA2SDYuOTk5OFpNNS4wMDI0MiA4TDUuMDAwMTkgMjBIMTQuOTk5OFY4SDUuMDAyNDJaTTguOTk5OCA2SDE2Ljk5OThWMTZIMTguOTk5OFY0SDguOTk5OFY2WiI+PC9wYXRoPjwvc3ZnPg==') center no-repeat;
+    -webkit-mask-size: 66%;
+    mask-size: 66%;
+}
+
+.gpf-btn-icon-copy-result.GPcopiedLocation::after {
+    -webkit-mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iY3VycmVudENvbG9yIj48cGF0aCBkPSJNOS45OTk3IDE1LjE3MDlMMTkuMTkyMSA1Ljk3ODUyTDIwLjYwNjMgNy4zOTI3M0w5Ljk5OTcgMTcuOTk5M0wzLjYzNTc0IDExLjYzNTRMNS4wNDk5NiAxMC4yMjEyTDkuOTk5NyAxNS4xNzA5WiI+PC9wYXRoPjwvc3ZnPg==') center no-repeat;
+    mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iY3VycmVudENvbG9yIj48cGF0aCBkPSJNOS45OTk3IDE1LjE3MDlMMTkuMTkyMSA1Ljk3ODUyTDIwLjYwNjMgNy4zOTI3M0w5Ljk5OTcgMTcuOTk5M0wzLjYzNTc0IDExLjYzNTRMNS4wNDk5NiAxMC4yMjEyTDkuOTk5NyAxNS4xNzA5WiI+PC9wYXRoPjwvc3ZnPg==') center no-repeat;
+    -webkit-mask-size: 66%;
+    mask-size: 66%;
+}
+

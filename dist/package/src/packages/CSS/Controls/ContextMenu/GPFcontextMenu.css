@@ -8,6 +8,17 @@
     margin-bottom: 10px;
 }
 
+.point-info-coordinates {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.point-info-copy {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .position > div[id^=GPpointInfo-] > dialog[id^=GPpointInfoPanel] {
     position: absolute;
 }
