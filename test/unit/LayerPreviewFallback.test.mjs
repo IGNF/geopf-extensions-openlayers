@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+
+test("en cas d'erreur, seule la couche de fond reste affichée", () => {
+    const moduleUrl = new URL("../../src/packages/Controls/CatalogPreview/LayerPreview.js", import.meta.url).href;
+    const mock = `data:text/javascript,${encodeURIComponent(`
+        export default class MapPreview {
+            static disposeLayer() {}
+            constructor({ basemap }) { this.basemap = basemap; this.layer = null; }
+            updateSize() {}
+            show(layer, view) { this.layer = layer; this.view = view; }
+            setView(view) { this.view = view; }
+            clearLayer() { this.layer = null; }
+            whenReady() {
+                if (this.layer.pending) {
+                    return new Promise((resolve, reject) => { this.reject = reject; });
+                }
+                return this.layer.fail ? Promise.reject({ code: "load" }) : Promise.resolve();
+            }
+        }
+    `)}`;
+    const loader = `data:text/javascript,${encodeURIComponent(`
+        export function resolve(specifier, context, nextResolve) {
+            if (specifier === "./MapPreview.js") {
+                return { url: ${JSON.stringify(mock)}, shortCircuit: true };
+            }
+            return nextResolve(specifier, context);
+        }
+    `)}`;
+    const script = `
+        import assert from "node:assert/strict";
+        const { default: LayerPreview } = await import(${JSON.stringify(moduleUrl)});
+        globalThis.document = {
+            createElement() {
+                return {
+                    isConnected: true,
+                    classList: { add() {}, remove() {} },
+                    setAttribute() {}, append() {}, addEventListener() {}
+                };
+            }
+        };
+        const basemap = {};
+        const current = { center: [2, 48], scaleDenominator: 50000 };
+        const events = [];
+        const preview = new LayerPreview({
+            target: { appendChild() {} },
+            createBasemap: () => basemap,
+            createLayer: entry => {
+                if (entry.name === "factory") throw new Error("factory");
+                return { fail: entry.name === "failed", pending: entry.name === "pending" };
+            },
+            resolveLayer: id => {
+                if (id === "unknown") return undefined;
+                if (id === "no-view") return { name: id };
+                return { name: id, globalConstraint: { bbox: { left: -5, bottom: 40, right: 10, top: 52 } } };
+            },
+            getCurrentView: () => current,
+            zones: undefined,
+            onEvent: event => events.push(event)
+        });
+        for (const id of ["unknown", "no-view", "factory", "failed"]) {
+            await preview._run(id, "focus", preview._token);
+            assert.equal(events.at(-1).type, "error");
+            assert.equal(preview._mapPreview.basemap, basemap);
+            assert.equal(preview._mapPreview.layer, null);
+            assert.deepEqual(preview._mapPreview.view.center, current.center);
+        }
+        await preview._run("success", "focus", preview._token);
+        assert.equal(events.at(-1).type, "ready");
+        assert.notEqual(preview._mapPreview.layer, null);
+
+        const pending = preview._run("pending", "focus", preview._token);
+        preview._token++;
+        const activeLayer = {};
+        preview._mapPreview.layer = activeLayer;
+        preview._mapPreview.reject({ code: "load" });
+        await pending;
+        assert.equal(preview._mapPreview.layer, activeLayer);
+
+        preview.options.getCurrentView = () => null;
+        const firstDefaultZone = preview.options.zones[0];
+        assert.equal(firstDefaultZone.id, "paris");
+        await preview._run("unknown", "focus", preview._token);
+        assert.deepEqual(preview._mapPreview.view, { center: firstDefaultZone.center, scaleDenominator: 50000 });
+        await preview._run("reference", "focus", preview._token);
+        assert.equal(events.at(-1).mode, "reference-zone");
+        assert.deepEqual(preview._mapPreview.view.center, firstDefaultZone.center);
+        assert.equal(preview._mapPreview.view.scaleDenominator, 50000);
+        preview.options.zones = [];
+        await preview._run("no-zones", "focus", preview._token);
+        assert.equal(events.at(-1).mode, "bbox-center");
+    `;
+    const result = spawnSync(process.execPath, [
+        "--no-warnings", "--experimental-loader", loader, "--input-type=module", "--eval", script
+    ], { encoding : "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+});

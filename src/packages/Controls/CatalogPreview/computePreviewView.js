@@ -1,0 +1,122 @@
+/**
+ * `computePreviewView` choisit où et à quelle échelle afficher l’aperçu, 
+ * selon l’emprise et les échelles de la couche :
+ * 
+ * 1. Elle conserve la vue courante si son centre est dans l’emprise.
+ * 2. Elle adapte son échelle si nécessaire.
+ * 3. Sinon, elle choisit une zone de référence dans l’emprise, ou le centre de celle-ci.
+ * 
+ * Si l’emprise est invalide ou absente, elle renvoie `null` : 
+ * l’aperçu affiche alors le fond seul.
+ * 
+ * La fonction choisit la vue ; elle ne charge pas la couche.
+ */
+
+/**
+ * Vérifie si une valeur est un nombre fini.
+ */
+const isNum = Number.isFinite;
+
+/**
+ * Vérifie si l'emprise des contraintes de la couche est valide.
+ * 
+ * @param {Object} b - emprise {left,bottom,right,top} en degrés
+ * @returns {Object|null} l'emprise si valide
+ */
+const validBbox = (b) => {
+    if (!b) {
+        return null;
+    }
+    const { left, bottom, right, top } = b;
+    if (![left, bottom, right, top].every(isNum)) {
+        return null;
+    }
+    if (left >= right || bottom >= top) {
+        return null;
+    }
+    if (left < -180 || right > 180 || bottom < -90 || top > 90) {
+        return null;
+    }
+    return b;
+};
+
+/**
+ * Vérifie si un point est dans une emprise issue des contraintes.
+ * 
+ * @param {Array} point - [lon, lat]
+ * @param {Object} b - emprise
+ * @returns {Boolean} le point est dans l'emprise
+ */
+const inBbox = ([lon, lat], b) => {
+    return lon >= b.left && lon <= b.right && lat >= b.bottom && lat <= b.top;
+};
+
+/**
+ * Calcule la plage d'échelles valide à partir des contraintes globales.
+ * 
+ * @param {Object} c - contrainte globale
+ * @returns {Object} plage d'échelles {min, max} (inversion tolérée)
+ */
+const scaleRange = (c) => {
+    let min = isNum(c.minScaleDenominator) ? c.minScaleDenominator : -Infinity;
+    let max = isNum(c.maxScaleDenominator) ? c.maxScaleDenominator : Infinity;
+    if (min > max) {
+        [min, max] = [max, min];
+    }
+    return { min, max };
+};
+
+/**
+ * Contraint une échelle dans une plage donnée.
+ * 
+ * @param {Number} s - échelle à contraindre
+ * @param {Object} param1 - plage d'échelles {min, max}
+ * @returns {Number} échelle contrainte dans la plage
+ */
+const clamp = (s, { min, max }) => Math.min(Math.max(s, min), max);
+
+/**
+ * Choisit la vue de l'aperçu (fonction pure, annexe A.2).
+ *
+ * @param {Object} p - paramètres
+ * @param {Object} p.constraint - globalConstraint de la couche {bbox, minScaleDenominator, maxScaleDenominator}
+ * @param {Object|null} [p.current] - vue courante {center:[lon,lat], scaleDenominator}
+ * @param {Array} p.zones - zones de référence
+ * @param {Number} p.referenceScale - dénominateur d'échelle de référence
+ * @returns {Object|null} {mode, center, scaleDenominator, zone?} ou null (pas de vue possible)
+ */
+const computePreviewView = ({ constraint, current = null, zones, referenceScale }) => {
+    const bbox = validBbox(constraint && constraint.bbox);
+    if (!bbox) {
+        return null;
+    }
+    const range = scaleRange(constraint);
+
+    const c = current && current.center;
+    const s = current && current.scaleDenominator;
+    if (Array.isArray(c) && c.length === 2 && c.every(isNum) && isNum(s) && s > 0 && inBbox(c, bbox)) {
+        const clamped = clamp(s, range);
+        return clamped === s
+            ? { mode : "current", center : c, scaleDenominator : s }
+            : { mode : "scale-clamped", center : c, scaleDenominator : clamped };
+    }
+
+    // TODO PRV-FUN-036 : accepter ici un `zoneOverride` issu de edito.json (preview.zone).
+    const refScale = clamp(referenceScale, range);
+    const zone = zones.find((z) => inBbox(z.center, bbox));
+    if (zone) {
+        return {
+            mode : "reference-zone",
+            center : zone.center,
+            scaleDenominator : refScale,
+            zone : { id : zone.id, name : zone.name }
+        };
+    }
+    return {
+        mode : "bbox-center",
+        center : [(bbox.left + bbox.right) / 2, (bbox.bottom + bbox.top) / 2],
+        scaleDenominator : refScale
+    };
+};
+
+export default computePreviewView;

@@ -1,0 +1,101 @@
+/* Contrôle CatalogPreview : prévisualisation des couches du Catalogue (SPEC-CAT-PRV-001) */
+
+/* Conteneur de la bulle, positionné par l'hôte (bindCatalogPreview). */
+.gpf-layer-preview-bubble {
+    position: fixed;
+    z-index: 100000; /* au-dessus du panneau du Catalogue (modale DSFR) */
+    width: 300px;
+    padding-left: 8px; /* espace visuel SANS trou de survol entre la ligne et la bulle */
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.gpf-layer-preview {
+    pointer-events: auto;
+    padding: 12px;
+    background: var(--background-default-grey, #fff);
+    color: var(--text-default-grey, #3a3a3a);
+    border: 1px solid var(--border-default-grey, #ddd);
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.gpf-layer-preview[hidden] {
+    display: none;
+}
+
+.gpf-layer-preview__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.gpf-layer-preview__title {
+    margin: 0 0 8px;
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.gpf-layer-preview__hint {
+    font-size: 0.6875rem;
+    color: var(--text-mention-grey, #666);
+    white-space: nowrap;
+}
+
+/* dimensions fixes : pas de saut de mise en page au chargement (PRV-PERF-031) */
+.gpf-layer-preview__map {
+    position: relative;
+    width: 100%;
+    height: 170px;
+    overflow: hidden;
+    border: 1px solid var(--border-default-grey, #ddd);
+    border-radius: 3px;
+    background: #eef1e6;
+}
+
+.gpf-layer-preview--loading .gpf-layer-preview__map {
+    background: linear-gradient(90deg, #eee 25%, #f7f7f7 50%, #eee 75%);
+    background-size: 200% 100%;
+    animation: gpf-layer-preview-shimmer 1.2s linear infinite;
+}
+
+.gpf-layer-preview--error .gpf-layer-preview__map {
+    background: #f6f6f6;
+}
+
+.gpf-layer-preview__status {
+    margin: 8px 0 0;
+    font-size: 0.75rem;
+}
+
+.gpf-layer-preview__note {
+    margin: 4px 0 0;
+    font-size: 0.75rem;
+    color: var(--text-mention-grey, #666);
+}
+
+.gpf-layer-preview__retry {
+    margin-top: 8px;
+}
+
+.gpf-layer-preview__retry[hidden] {
+    display: none;
+}
+
+/* fond neutre : Plan IGN en niveaux de gris, appliqué à la seule couche de fond */
+.gpf-layer-preview__basemap {
+    filter: grayscale(1);
+}
+
+@keyframes gpf-layer-preview-shimmer {
+    to {
+        background-position: -200% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gpf-layer-preview--loading .gpf-layer-preview__map {
+        animation: none;
+    }
+}
