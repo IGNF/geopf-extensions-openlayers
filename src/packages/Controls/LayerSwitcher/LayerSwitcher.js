@@ -45,6 +45,7 @@ var logger = Logger.getLogger("layerswitcher");
  * @property {boolean} [allowDraggable=true] - Permet de déplacer les couches.
  * @property {boolean} [allowDelete=true] - Affiche le bouton de suppression de la couche.
  * @property {boolean} [allowTooltips=false] - Active l’affichage des info-bulles (tooltips) sur les éléments du widget.
+ * @property {string} [onHoverInfo="description"] - Information affichée au survol du nom d'une couche.
  * @property {string} [position] - Position CSS du widget sur la carte.
  * @property {Array<HeaderButton>} [headerButtons] - Liste d’outils personnalisés à afficher pour chaque couche.
  * @property {Array<AdvancedToolOption>} [advancedTools] - Liste d’outils personnalisés à afficher pour chaque couche.
@@ -152,6 +153,7 @@ class LayerSwitcher extends Control {
     * @param {String} [options.options.advancedTools.icon] - icon (optionnal)
     * @param {Function} [options.options.advancedTools.cb] - callback (optionnal)
     * @param {Object} [options.options.advancedTools.styles] - styles (optionnal)
+    * @param {String} [options.options.onHoverInfo = "description"] - Information displayed on layer name hover : description (default), title or none
     */
     /**
     * @constructor
@@ -553,7 +555,7 @@ class LayerSwitcher extends Control {
                 var nameDiv = document.getElementById(this._addUID("GPname_ID_" + id));
                 if (nameDiv) {
                     nameDiv.innerHTML = config.title;
-                    nameDiv.title = config.title || config.description;
+                    this._setLayerHoverInfo(nameDiv, this._layers[id]);
                 }
             }
             // set new title in layer div
@@ -835,6 +837,7 @@ class LayerSwitcher extends Control {
             allowTooltips : false,
             headerButtons : [],
             advancedTools : null,
+            onHoverInfo : "description"
         };
 
         // merge with user options
@@ -2447,15 +2450,14 @@ class LayerSwitcher extends Control {
                 var nameDiv = document.getElementById(this._addUID("GPname_ID_" + id));
                 if (nameDiv) {
                     nameDiv.innerHTML = value;
-                    nameDiv.title = value;
+                    this._setLayerHoverInfo(nameDiv, this._layers[id]);
                 }
                 break;
             case "description":
                 this._layers[id].description = value;
                 var nameDiv = document.getElementById(this._addUID("GPname_ID_" + id));
                 if (nameDiv) {
-                    // le titre reste prioritaire pour le survol
-                    nameDiv.title = this._layers[id].title || value;
+                    this._setLayerHoverInfo(nameDiv, this._layers[id]);
                 }
                 break;
             case "producer":
@@ -2780,7 +2782,7 @@ class LayerSwitcher extends Control {
                         var label = document.getElementById(this._addUID("GPname_ID_" + id));
                         if (label) {
                             // on remet le label à jour
-                            label.title = layerOptions.title || layerOptions.description;
+                            this._setLayerHoverInfo(label, layerOptions);
                         }
                     } else if (!this.isInRange(layer, map) && layerOptions.inRange) {
                         layerOptions.inRange = false;
@@ -2854,6 +2856,52 @@ class LayerSwitcher extends Control {
         }
 
         return true;
+    }
+
+    /**
+     * Retourne l'information à afficher au survol du nom d'une couche,
+     * selon l'option onHoverInfo ("description", "title" ou "none").
+     *
+     * @param {Object} layerOptions - options de la couche (title, description)
+     * @returns {String} information de survol (vide si aucune)
+     * @private
+     */
+    getLayerHoverInfo (layerOptions) {
+        var title = (layerOptions && layerOptions.title) || "";
+        var description = (layerOptions && layerOptions.description) || "";
+        switch (this.options.onHoverInfo) {
+            case "none":
+                return "";
+            case "title":
+                return title || description;
+            case "description":
+            default:
+                return description || title;
+        }
+    }
+
+    /**
+     * Applique l'information de survol (attribut title) sur le nom d'une couche,
+     * selon l'option onHoverInfo. Avec "none", l'attribut title est retiré.
+     *
+     * @param {HTMLElement} label - élément DOM du nom de la couche
+     * @param {Object} layerOptions - options de la couche (title, description)
+     * @private
+     */
+    setLayerHoverInfo (label, layerOptions) {
+        if (!label) {
+            return;
+        }
+        // pas de title natif si les tooltips HTML sont actifs
+        if (this.options.allowTooltips) {
+            return;
+        }
+        var info = this._getLayerHoverInfo(layerOptions);
+        if (info) {
+            label.title = info;
+        } else {
+            label.removeAttribute("title");
+        }
     }
 
     /**
