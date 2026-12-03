@@ -43,6 +43,7 @@ __DATE__
   - IGNSearchService : le géocodage de repli (`triggerGeocode`) utilisait une variable non définie et perdait son contexte ; les réponses périmées des services d'autocomplétion / de géocodage sont désormais ignorées
   - ContextMenu : retrait du marker d'adresse/coords si le panel est fermé (#610)
   - ContextMenu : l'altitude « sans donnée » du service (-99999) s'affiche « --- m» au lieu de « -99999m ». La valeur minimal (`minElevation`) acceptée est `-1000` par défaut (#658)
+  - MousePosition : en projection métrique (Web Mercator, Lambert, UTM...), le placement du marqueur et le contrôle d'emprise utilisaient X et Y inversés depuis le correctif d'affichage #554 (cartes.gouv.fr-entree-carto#1390)
   - Catalog : les sous-catégories avec sections n'échouent plus lorsque des couches n'ont pas de thème ou de producteur (regroupées dans « Autres ») (#648)
   - LayerImport : correction du GFI sur les couches issues de flux WMTS importés (#646)
   - Mode Classic : corrections générales des en-têtes et du positionnement des panneaux, navigabilité clavier des formulaires (#651)
