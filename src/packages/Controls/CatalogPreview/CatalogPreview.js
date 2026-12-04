@@ -27,6 +27,8 @@ const CATALOG_HOVER_LEAVE = "catalog:hover:leave";
  * @property {String} [basemap="GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2"] - couche WMTS du fond de l'aperçu
  * @property {Boolean} [hoverBridge=true] - émet `catalog:hover:*` depuis les événements DOM si le
  *   Catalogue ne le fait pas (sans danger s'il le fait déjà : l'ouverture est idempotente)
+ * @property {Boolean} [collapseBridge=false] - émet `catalog:row:expand` et `catalog:row:collapse`
+ *   depuis les boutons « En savoir plus » pour afficher l'aperçu intégré dans le détail
  * @property {Number} [intentDelay=350] - cf. {@link LayerPreview}
  * @property {Number} [closeDelay=150] - cf. {@link LayerPreview}
  * @property {Number} [loadTimeout=6000] - cf. {@link LayerPreview}
@@ -85,15 +87,18 @@ class CatalogPreview extends Control {
 
         this.options = Object.assign({
             basemap : "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2",
-            hoverBridge : true
+            hoverBridge : true,
+            collapseBridge : false
         }, options);
 
         /** @type {ol.control.Catalog} */
         this._catalog = options.catalog;
         /** @type {LayerPreview|null} */
         this._layerPreview = null;
+        this._inlineTarget = null;
         this._unsubscribers = [];
         this._bridged = false;
+        this._collapseBridged = false;
     }
 
     /**
@@ -168,7 +173,7 @@ class CatalogPreview extends Control {
         this._listen(CATALOG_HOVER_ENTER, (e) => {
             const layerId = this._layerIdOf(e);
             const row = e.target;
-            if (!this._layerPreview || !layerId || !row || e.pointerType === "touch") {
+            if (!this._layerPreview || !layerId || !row || e.pointerType === "touch" || this._inlineTarget) {
                 return; // pas de survol tactile
             }
             this._placeNextTo(row);
@@ -176,7 +181,7 @@ class CatalogPreview extends Control {
         });
 
         this._listen(CATALOG_HOVER_LEAVE, (e) => {
-            if (this._layerPreview && e.pointerType !== "touch") {
+            if (this._layerPreview && e.pointerType !== "touch" && !this._inlineTarget) {
                 this._layerPreview.close({ trigger : "pointer" }); // différé, annulé si on entre dans la bulle
             }
         });
@@ -185,6 +190,7 @@ class CatalogPreview extends Control {
         this._listen("catalog:preview:activate", (e) => {
             const layerId = this._layerIdOf(e);
             if (this._layerPreview && layerId && e.target) {
+                this._inlineTarget = null;
                 this._placeNextTo(e.target);
                 this._layerPreview.open(layerId, { trigger : "focus", target : this.element });
             }
@@ -194,6 +200,7 @@ class CatalogPreview extends Control {
         this._listen("catalog:row:expand", (e) => {
             const layerId = this._layerIdOf(e);
             if (this._layerPreview && layerId && e.target) {
+                this._inlineTarget = e.target;
                 this._layerPreview.open(layerId, { trigger : "inline", target : e.target });
             }
         });
@@ -202,6 +209,7 @@ class CatalogPreview extends Control {
         ["catalog:row:collapse", "catalog:scroll", "catalog:tab:change", "catalog:filter:change", "catalog:hidden"]
             .forEach((type) => {
                 this._listen(type, () => {
+                    this._inlineTarget = null;
                     if (this._layerPreview) {
                         this._layerPreview.close();
                     }
@@ -217,13 +225,16 @@ class CatalogPreview extends Control {
             this._layerPreview.dispose();
         }
         this._layerPreview = null;
+        this._inlineTarget = null;
         this._bridged = false;
+        this._collapseBridged = false;
     }
 
     /** @private */
     _onLoaded () {
         // un second catalog:loaded (rechargement) ferme simplement l'aperçu en cours
         if (this._layerPreview) {
+            this._inlineTarget = null;
             this._layerPreview.close();
             return;
         }
@@ -243,6 +254,10 @@ class CatalogPreview extends Control {
         if (this.options.hoverBridge && !this._bridged) {
             this._bridged = true;
             this._bridgeHover();
+        }
+        if (this.options.collapseBridge && !this._collapseBridged) {
+            this._collapseBridged = true;
+            this._bridgeCollapse();
         }
     }
 
@@ -343,6 +358,59 @@ class CatalogPreview extends Control {
         const fitsRight = r.right + w < window.innerWidth;
         this.element.style.left = `${fitsRight ? r.right : Math.max(0, r.left - w)}px`;
         this.element.style.top = `${Math.max(0, Math.min(r.top, window.innerHeight - 320))}px`;
+    }
+
+    /**
+     * Pont DOM → événements du Catalogue pour l'aperçu intégré dans le détail d'une ligne.
+     * @private
+     */
+    _bridgeCollapse () {
+        const container = this._catalog.getContainer ? this._catalog.getContainer() : this._catalog.element;
+        if (!container) {
+            return;
+        }
+        let activeDetail = null;
+        const targets = new Set();
+        const onClick = (event) => {
+            const button = event.target && event.target.closest
+                ? event.target.closest("button[role^='button-collapse-more-']") : null;
+            if (!button) {
+                return;
+            }
+            const row = button.closest("[data-layeritem]");
+            const input = row && row.querySelector("input[data-layer]");
+            const detail = row && row.querySelector(".catalog-layer-info");
+            if (!input || !detail) {
+                return;
+            }
+            if (button.getAttribute("aria-pressed") === "true") {
+                let target = detail.querySelector(".gpf-layer-preview-inline");
+                if (!target) {
+                    target = document.createElement("div");
+                    target.className = "gpf-layer-preview-inline";
+                    detail.appendChild(target);
+                    targets.add(target);
+                }
+                if (activeDetail) {
+                    this._catalog.dispatchEvent({ type : "catalog:row:collapse" });
+                }
+                activeDetail = detail;
+                this._catalog.dispatchEvent({
+                    type : "catalog:row:expand",
+                    layerId : input.dataset.layer,
+                    target : target
+                });
+            } else if (activeDetail === detail) {
+                this._catalog.dispatchEvent({ type : "catalog:row:collapse" });
+                activeDetail = null;
+            }
+        };
+        // En propagation : le Catalogue a déjà mis à jour aria-pressed et la visibilité du détail.
+        container.addEventListener("click", onClick);
+        this._unsubscribers.push(() => {
+            container.removeEventListener("click", onClick);
+            targets.forEach((target) => target.remove());
+        });
     }
 
     /**

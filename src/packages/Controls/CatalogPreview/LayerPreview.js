@@ -164,7 +164,7 @@ class LayerPreview {
             return;
         }
         clearTimeout(this._closeTimer);
-        if (layerId === this._activeId) {
+        if (layerId === this._activeId && (!target || target === this._host)) {
             return; // déjà ouvert ou en cours
         }
 

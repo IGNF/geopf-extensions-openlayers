@@ -32,6 +32,8 @@ test("en cas d'erreur, seule la couche de fond reste affichée", () => {
         import assert from "node:assert/strict";
         const { default: LayerPreview } = await import(${JSON.stringify(moduleUrl)});
         globalThis.document = {
+            addEventListener() {},
+            removeEventListener() {},
             createElement() {
                 return {
                     isConnected: true,
@@ -109,6 +111,19 @@ test("en cas d'erreur, seule la couche de fond reste affichée", () => {
         preview.options.zones = [];
         await preview._run("no-zones", "focus", preview._token);
         assert.equal(events.at(-1).mode, "bbox-center");
+
+        const bubble = { appendChild() {} };
+        const detail = { appendChild(node) { this.child = node; } };
+        preview.open("same-layer", { trigger: "pointer", target: bubble });
+        const token = preview._token;
+        preview.open("same-layer", { trigger: "inline", target: detail });
+        assert.equal(preview._host, detail);
+        assert.equal(detail.child, preview._dom.root);
+        assert.ok(preview._token > token);
+        const inlineToken = preview._token;
+        preview.open("same-layer", { trigger: "inline", target: detail });
+        assert.equal(preview._token, inlineToken);
+        preview.close();
     `;
     const result = spawnSync(process.execPath, [
         "--no-warnings", "--experimental-loader", loader, "--input-type=module", "--eval", script

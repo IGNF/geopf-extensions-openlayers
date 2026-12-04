@@ -10,6 +10,10 @@
     pointer-events: none;
 }
 
+.gpf-layer-preview-inline {
+    margin-top: 1rem;
+}
+
 .gpf-layer-preview {
     pointer-events: auto;
     padding: 12px;
