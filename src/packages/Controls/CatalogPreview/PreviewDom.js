@@ -13,12 +13,14 @@ export const LABELS = {
     zone : {
         "current" : () => "Vue actuelle",
         "scale-clamped" : () => "Échelle adaptée à la couche",
+        "editorial" : () => "Zone de prévisualisation définie pour la couche",
         "reference-zone" : (view) => `Zone de référence : ${view.zone.name}`,
         "bbox-center" : () => "Centre de l'emprise de la couche"
     },
     note : {
         "current" : "",
         "scale-clamped" : "La couche n'est pas visible à l'échelle actuelle : l'aperçu utilise l'échelle la plus proche.",
+        "editorial" : "",
         "reference-zone" : NOTE_ZONE,
         "bbox-center" : NOTE_ZONE
     }

@@ -23,7 +23,7 @@ const CATALOG_HOVER_LEAVE = "catalog:hover:leave";
  * @typedef {Object} CatalogPreviewOptions
  * @property {ol.control.Catalog} catalog - contrôle Catalogue dont on prévisualise les couches
  * @property {HTMLElement|String} [target] - conteneur du contrôle (option standard d'un contrôle OpenLayers)
- * @property {Function} [onEvent] - ({type:"open"|"ready"|"error", ...}) pour la mesure (ex. Matomo)
+ * @property {Function} [onEvent] - ({type:"open"|"ready"|"warning"|"error", ...}) pour la mesure (ex. Matomo)
  * @property {String} [basemap="GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2"] - couche WMTS du fond de l'aperçu
  * @property {Boolean} [hoverBridge=true] - émet `catalog:hover:*` depuis les événements DOM si le
  *   Catalogue ne le fait pas (sans danger s'il le fait déjà : l'ouverture est idempotente)

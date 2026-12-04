@@ -67,7 +67,7 @@ class PreviewError extends Error {
  * @property {Function} createBasemap - fabrique () → couche de fond neutre
  * @property {Function} resolveLayer - (layerId) → entrée du catalogue
  * @property {Function} [getCurrentView] - () → {center:[lon,lat], scaleDenominator}|null
- * @property {Function} [onEvent] - ({type:"open"|"ready"|"error", layerId, trigger, ...}) → void
+ * @property {Function} [onEvent] - ({type:"open"|"ready"|"warning"|"error", layerId, trigger, ...}) → void
  * @property {Number} [intentDelay=350] - délai d'intention au survol (ms)
  * @property {Number} [closeDelay=150] - délai de fermeture au survol (ms)
  * @property {Number} [loadTimeout=6000] - délai de chargement maximal (ms)
@@ -322,11 +322,15 @@ class LayerPreview {
             view = computePreviewView({
                 constraint : entry.globalConstraint,
                 current : current,
+                zoneOverride : entry.preview?.zone,
                 zones : this.options.zones,
                 referenceScale : REF_SCALE
             });
             if (!view) {
                 throw new PreviewError("no-view");
+            }
+            if (entry.preview?.zone !== undefined && view.mode !== "editorial") {
+                this._emit("warning", { layerId, trigger, code : "preview-outside-bbox" });
             }
 
             let layer = this._cache.get(layerId);

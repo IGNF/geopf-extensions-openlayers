@@ -153,13 +153,13 @@ L'algorithme est spécifié par la fonction pure `computePreviewView` (annexe A.
 
 | Id | Exigence |
 |---|---|
-| PRV-FUN-030 | Si le centre de la vue courante est dans l'emprise **et** son échelle dans la plage, la mini-carte DOIT utiliser la vue courante (mode `current`). |
-| PRV-FUN-031 | Si le centre est dans l'emprise mais l'échelle hors plage, la mini-carte DOIT conserver le centre et ramener l'échelle à la borne la plus proche (mode `scale-clamped`). |
+| PRV-FUN-030 | Sans zone imposée dans l'emprise, si le centre de la vue courante est dans l'emprise **et** son échelle dans la plage, la mini-carte DOIT utiliser la vue courante (mode `current`). |
+| PRV-FUN-031 | Sans zone imposée dans l'emprise, si le centre est dans l'emprise mais l'échelle hors plage, la mini-carte DOIT conserver le centre et ramener l'échelle à la borne la plus proche (mode `scale-clamped`). |
 | PRV-FUN-032 | Si le centre est hors de l'emprise, la mini-carte DOIT utiliser la première zone de référence (annexe A.1) dont le point est dans l'emprise, à l'échelle de 1:50 000 bornée à la plage (mode `reference-zone`). |
 | PRV-FUN-033 | Si aucune zone de référence n'est dans l'emprise, la mini-carte DOIT utiliser le centre de l'emprise, à la même échelle bornée (mode `bbox-center`). |
 | PRV-FUN-034 | Si l'emprise est absente ou invalide, aucune vue n'est possible : l'état d'erreur `no-view` DOIT s'afficher (PRV-FUN-042). |
-| PRV-FUN-035 | L'indication de zone DOIT être affichée en texte : « Vue actuelle », « Échelle adaptée à la couche », « Zone de référence : <nom> », « Centre de l'emprise de la couche ». Pour les deux modes d'adaptation, une phrase d'explication DOIT l'accompagner. |
-| PRV-FUN-036 | Une valeur `preview.zone` de `edito.json` (centre et échelle) DEVRAIT prévaloir sur PRV-FUN-032 et PRV-FUN-033 pour la couche concernée. |
+| PRV-FUN-035 | L'indication de zone DOIT être affichée en texte : « Vue actuelle », « Échelle adaptée à la couche », « Zone de prévisualisation définie pour la couche », « Zone de référence : <nom> », « Centre de l'emprise de la couche ». Pour les deux modes d'adaptation automatique, une phrase d'explication DOIT l'accompagner. |
+| PRV-FUN-036 | Une valeur `preview.zone` de `edito.json` (centre et échelle) prévaut sur la vue courante et sur le choix automatique si son centre est dans l'emprise ; son échelle est bornée à la plage de la couche (mode `editorial`). Sinon, le choix automatique est utilisé. |
 | PRV-FUN-037 | Une valeur `preview.disabled = true` de `edito.json` DOIT supprimer le déclencheur de la couche concernée. |
 | PRV-FUN-038 | L'aperçu NE DOIT PAS déplacer ni modifier la carte principale. |
 
@@ -468,7 +468,7 @@ Estimations indicatives à réviser après examen des fabriques de couches et co
 
 | Clé | Type | Sens |
 |---|---|---|
-| `preview.zone.center` | `[lon, lat]` | Remplace le choix automatique (PRV-FUN-036) |
+| `preview.zone.center` | `[lon, lat]` | Centre imposé, en degrés EPSG:4326, s'il est dans l'emprise (PRV-FUN-036) |
 | `preview.zone.scaleDenominator` | nombre | Échelle forcée, bornée à la plage de la couche |
 | `preview.disabled` | booléen | Supprime le déclencheur (PRV-FUN-037) |
 
@@ -479,6 +479,8 @@ Estimations indicatives à réviser après examen des fabriques de couches et co
 | Code | Cause | Comportement |
 |---|---|---|
 | `no-view` | Emprise absente ou invalide | Erreur affichée ; événement `error` |
+| `invalid-preview` | Centre ou échelle de la zone imposée invalide | Erreur affichée ; événement `error` |
+| `preview-outside-bbox` | Centre imposé hors de l'emprise | Choix automatique ; événement `warning` |
 | `unknown-layer` | Clé introuvable dans le catalogue | Erreur affichée ; journalisation |
 | `layer-factory` | La fabrique lève une exception | Erreur affichée ; aucune propagation |
 | `no-host` | Conteneur de carte absent au rendu | Erreur affichée |
@@ -584,12 +586,13 @@ Aucune évolution liée aux légendes n'est retenue dans cette spécification. T
 ```
 entrée : contrainte de la couche (emprise, plage d'échelles), vue courante (ou absente), zones
 1. convertir l'emprise en EPSG:4326 ; si elle est invalide : retourner aucune vue    (PRV-FUN-034)
-2. si la vue courante existe et son centre est dans l'emprise :
+2. si le centre imposé est dans l'emprise : mode editorial, centre imposé et échelle bornée (PRV-FUN-036)
+3. si la vue courante existe et son centre est dans l'emprise :
      échelle ∈ plage  : mode current, centre et échelle courants                       (PRV-FUN-030)
      sinon            : mode scale-clamped, centre courant, échelle bornée             (PRV-FUN-031)
-3. échelle_ref = borner(50 000, plage)
-4. si une zone a son point dans l'emprise : mode reference-zone, première zone         (PRV-FUN-032)
-5. sinon : mode bbox-center, centre de l'emprise, échelle_ref                          (PRV-FUN-033)
+4. échelle_ref = borner(50 000, plage)
+5. si une zone a son point dans l'emprise : mode reference-zone, première zone         (PRV-FUN-032)
+6. sinon : mode bbox-center, centre de l'emprise, échelle_ref                          (PRV-FUN-033)
 ```
 
 Une plage d'échelles inversée dans le catalogue est tolérée (les bornes sont réordonnées).

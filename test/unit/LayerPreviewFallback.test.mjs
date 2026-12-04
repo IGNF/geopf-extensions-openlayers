@@ -53,7 +53,13 @@ test("en cas d'erreur, seule la couche de fond reste affichée", () => {
             resolveLayer: id => {
                 if (id === "unknown") return undefined;
                 if (id === "no-view") return { name: id };
-                return { name: id, globalConstraint: { bbox: { left: -5, bottom: 40, right: 10, top: 52 } } };
+                return {
+                    name: id,
+                    globalConstraint: { bbox: { left: -5, bottom: 40, right: 10, top: 52 } },
+                    preview: id === "editorial" ? { zone: { center: [2.3522, 48.8566], scaleDenominator: 5000 } } :
+                        id === "outside-editorial" ? { zone: { center: [11, 48], scaleDenominator: 5000 } } :
+                        id === "invalid-editorial" ? { zone: { center: [2, 48], scaleDenominator: 0 } } : undefined
+                };
             },
             getCurrentView: () => current,
             zones: undefined,
@@ -69,6 +75,19 @@ test("en cas d'erreur, seule la couche de fond reste affichée", () => {
         await preview._run("success", "focus", preview._token);
         assert.equal(events.at(-1).type, "ready");
         assert.notEqual(preview._mapPreview.layer, null);
+
+        await preview._run("editorial", "focus", preview._token);
+        assert.equal(events.at(-1).type, "ready");
+        assert.equal(events.at(-1).mode, "editorial");
+        assert.deepEqual(preview._mapPreview.view.center, [2.3522, 48.8566]);
+        assert.equal(preview._mapPreview.view.scaleDenominator, 5000);
+        await preview._run("outside-editorial", "focus", preview._token);
+        assert.equal(events.at(-2).type, "warning");
+        assert.equal(events.at(-2).code, "preview-outside-bbox");
+        assert.equal(events.at(-1).mode, "current");
+        assert.deepEqual(preview._mapPreview.view.center, current.center);
+        await preview._run("invalid-editorial", "focus", preview._token);
+        assert.equal(events.at(-1).code, "invalid-preview");
 
         const pending = preview._run("pending", "focus", preview._token);
         preview._token++;

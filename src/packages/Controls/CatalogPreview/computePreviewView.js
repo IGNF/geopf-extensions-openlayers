@@ -4,8 +4,8 @@ import { getTransform, transformExtent } from "ol/proj.js";
  * `computePreviewView` choisit où et à quelle échelle afficher l’aperçu, 
  * selon l’emprise et les échelles de la couche :
  * 
- * 1. Elle conserve la vue courante si son centre est dans l’emprise.
- * 2. Elle adapte son échelle si nécessaire.
+ * 1. Elle utilise la zone imposée si son centre est dans l'emprise.
+ * 2. Sinon, elle conserve la vue courante si son centre est dans l’emprise et adapte son échelle si nécessaire.
  * 3. Sinon, elle choisit une zone de référence dans l’emprise, ou le centre de celle-ci.
  * 
  * Si l’emprise est invalide ou absente, elle renvoie `null` : 
@@ -91,11 +91,12 @@ const clamp = (s, { min, max }) => Math.min(Math.max(s, min), max);
  * @param {Object} p - paramètres
  * @param {Object} p.constraint - globalConstraint de la couche {bbox, crs, minScaleDenominator, maxScaleDenominator}
  * @param {Object|null} [p.current] - vue courante {center:[lon,lat], scaleDenominator}
+ * @param {Object} [p.zoneOverride] - zone imposée {center:[lon,lat], scaleDenominator}
  * @param {Array} p.zones - zones de référence
  * @param {Number} p.referenceScale - dénominateur d'échelle de référence
  * @returns {Object|null} {mode, center, scaleDenominator, zone?} ou null (pas de vue possible)
  */
-const computePreviewView = ({ constraint, current = null, zones, referenceScale }) => {
+const computePreviewView = ({ constraint, current = null, zoneOverride, zones, referenceScale }) => {
     const sourceBbox = constraint && constraint.bbox;
     if (!sourceBbox) {
         return null;
@@ -123,6 +124,20 @@ const computePreviewView = ({ constraint, current = null, zones, referenceScale 
 
     const range = scaleRange(constraint);
 
+    if (zoneOverride !== undefined) {
+        const center = zoneOverride && zoneOverride.center;
+        const scale = zoneOverride && zoneOverride.scaleDenominator;
+        if (!Array.isArray(center) || center.length !== 2 || !center.every(isNum)
+            || Math.abs(center[0]) > 180 || Math.abs(center[1]) >= 90 || !isNum(scale) || scale <= 0) {
+            const error = new TypeError("Zone de prévisualisation imposée invalide");
+            error.code = "invalid-preview";
+            throw error;
+        }
+        if (inBbox(center, bbox)) {
+            return { mode : "editorial", center, scaleDenominator : clamp(scale, range) };
+        }
+    }
+
     const c = current && current.center;
     const s = current && current.scaleDenominator;
     if (Array.isArray(c) && c.length === 2 && c.every(isNum) && isNum(s) && s > 0 && inBbox(c, bbox)) {
@@ -132,7 +147,10 @@ const computePreviewView = ({ constraint, current = null, zones, referenceScale 
             : { mode : "scale-clamped", center : c, scaleDenominator : clamped };
     }
 
-    // TODO PRV-FUN-036 : accepter ici un `zoneOverride` issu de edito.json (preview.zone).
+    // FIXME
+    // gérer le cas où aucune zone ne correspond.
+    // comment calculer la meilleure échelle ?
+
     const refScale = clamp(referenceScale, range);
     const zone = zones.find((z) => inBbox(z.center, bbox));
     if (zone) {

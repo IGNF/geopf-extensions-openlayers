@@ -28,6 +28,55 @@ test("scale-clamped : échelle ramenée à la borne la plus proche", () => {
     assert.equal(v.scaleDenominator, 100000);
 });
 
+test("zone imposée prioritaire sur la vue courante et bornée aux échelles de la couche", () => {
+    const zoneOverride = { center : [2.3522, 48.8566], scaleDenominator : 5000 };
+    const constraint = { bbox : france, minScaleDenominator : 10000, maxScaleDenominator : 100000 };
+    assert.deepEqual(computePreviewView({ constraint, current : paris, zoneOverride, zones, referenceScale }), {
+        mode : "editorial", center : zoneOverride.center, scaleDenominator : 10000
+    });
+    assert.deepEqual(computePreviewView({ constraint : { bbox : france }, zoneOverride, zones, referenceScale }), {
+        mode : "editorial", center : zoneOverride.center, scaleDenominator : 5000
+    });
+    assert.equal(computePreviewView({ constraint : {}, zoneOverride, zones, referenceScale }), null);
+});
+
+test("zone imposée invalide : erreur explicite", () => {
+    for (const zoneOverride of [
+        null,
+        { center : [2, NaN], scaleDenominator : 5000 },
+        { center : [181, 48], scaleDenominator : 5000 },
+        { center : [2, 90], scaleDenominator : 5000 },
+        { center : [2, 48], scaleDenominator : 0 }
+    ]) {
+        assert.throws(
+            () => computePreviewView({ constraint : { bbox : france }, zoneOverride, zones, referenceScale }),
+            { code : "invalid-preview" }
+        );
+    }
+});
+
+test("zone imposée : centre sur la limite et échelle supérieure bornée", () => {
+    const zoneOverride = { center : [france.left, france.top], scaleDenominator : 200000 };
+    const constraint = { bbox : france, minScaleDenominator : 1000, maxScaleDenominator : 100000 };
+    assert.deepEqual(computePreviewView({ constraint, zoneOverride, zones, referenceScale }), {
+        mode : "editorial", center : zoneOverride.center, scaleDenominator : 100000
+    });
+});
+
+test("zone imposée hors emprise : choix automatique de la vue", () => {
+    const constraint = { bbox : france, maxScaleDenominator : 10000 };
+    const zoneOverride = { center : [11, 48], scaleDenominator : 5000 };
+    assert.deepEqual(computePreviewView({ constraint, current : paris, zoneOverride, zones, referenceScale }), {
+        mode : "scale-clamped", center : paris.center, scaleDenominator : 10000
+    });
+    const zoneView = computePreviewView({ constraint, zoneOverride, zones, referenceScale });
+    assert.equal(zoneView.mode, "reference-zone");
+    assert.equal(zoneView.zone.id, "paris");
+    const centerView = computePreviewView({ constraint, zoneOverride, zones : [], referenceScale });
+    assert.deepEqual(centerView.center, [2.5, 46]);
+    assert.equal(centerView.mode, "bbox-center");
+});
+
 test("reference-zone : Guadeloupe depuis Paris", () => {
     const v = computePreviewView({ constraint : { bbox : { left : -61.9, bottom : 15.8, right : -60.9, top : 16.6 } }, current : paris, zones, referenceScale });
     assert.equal(v.mode, "reference-zone");
@@ -52,6 +101,15 @@ test("emprise EPSG:3857 convertie en degrés pour le choix de vue", () => {
     const bbox = { left, bottom, right, top };
     const constraint = { bbox, crs : "EPSG:3857" };
     const original = { ...bbox };
+
+    const editorial = computePreviewView({
+        constraint, zoneOverride : { center : [2, 48], scaleDenominator : 5000 }, zones, referenceScale
+    });
+    assert.equal(editorial.mode, "editorial");
+    const outside = computePreviewView({
+        constraint, zoneOverride : { center : [12, 48], scaleDenominator : 5000 }, zones, referenceScale
+    });
+    assert.equal(outside.mode, "reference-zone");
 
     const currentView = computePreviewView({ constraint, current : paris, zones, referenceScale });
     assert.equal(currentView.mode, "current");
