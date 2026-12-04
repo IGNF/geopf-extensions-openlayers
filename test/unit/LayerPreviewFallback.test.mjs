@@ -124,6 +124,43 @@ test("en cas d'erreur, seule la couche de fond reste affichée", () => {
         preview.open("same-layer", { trigger: "inline", target: detail });
         assert.equal(preview._token, inlineToken);
         preview.close();
+
+        const runs = [];
+        const disabledEvents = [];
+        const guarded = new LayerPreview({
+            target: { appendChild() {} },
+            createBasemap: () => { throw new Error("must not create a basemap"); },
+            createLayer: () => { throw new Error("must not create a layer"); },
+            resolveLayer: id => ({
+                preview: id === "blocked" ? { disabled: true, zone: { center: [2, 48], scaleDenominator: 5000 } } :
+                    id === "enabled" ? { disabled: false } : undefined
+            }),
+            intentDelay: 10,
+            onEvent: event => disabledEvents.push(event)
+        });
+        guarded._run = id => runs.push(id);
+        for (const trigger of ["pointer", "focus", "inline"]) {
+            guarded.open("blocked", { trigger });
+        }
+        await new Promise(resolve => setTimeout(resolve, 30));
+        assert.deepEqual(runs, []);
+        assert.deepEqual(disabledEvents, []);
+        assert.equal(guarded._mapPreview, null);
+        assert.equal(guarded._activeId, null);
+        guarded.open("enabled", { trigger: "pointer" });
+        guarded.open("blocked", { trigger: "focus" });
+        await new Promise(resolve => setTimeout(resolve, 30));
+        assert.deepEqual(runs, []);
+        assert.equal(guarded._activeId, null);
+        guarded.open("enabled", { trigger: "focus" });
+        await new Promise(resolve => setTimeout(resolve, 30));
+        assert.deepEqual(runs, ["enabled"]);
+        guarded.open("blocked", { trigger: "inline" });
+        assert.equal(guarded._activeId, null);
+        guarded.open("default", { trigger: "focus" });
+        await new Promise(resolve => setTimeout(resolve, 30));
+        assert.deepEqual(runs, ["enabled", "default"]);
+        guarded.close();
     `;
     const result = spawnSync(process.execPath, [
         "--no-warnings", "--experimental-loader", loader, "--input-type=module", "--eval", script

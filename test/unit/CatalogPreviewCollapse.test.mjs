@@ -44,6 +44,7 @@ test("le pont optionnel des détails gère les lignes dynamiques et son cycle de
         const catalog = {
             layersList: { layer: {} },
             getContainer: () => container,
+            getLayer: name => name === "blocked" ? { preview: { disabled: true } } : {},
             on(type, fn) {
                 if (!listeners.has(type)) listeners.set(type, new Set());
                 listeners.get(type).add(fn);
@@ -112,6 +113,19 @@ test("le pont optionnel des détails gère les lignes dynamiques et son cycle de
         second.button.pressed = "true";
         click(second.target);
         assert.equal(second.detail.children.length, 1);
+
+        const blocked = row("blocked:WMTS");
+        click(blocked.target);
+        assert.equal(events.at(-1).type, "catalog:row:collapse");
+        assert.equal(blocked.detail.children.length, 0);
+        assert.deepEqual(layerPreview.calls.at(-1), ["close"]);
+        const callsBeforeBlockedExpand = layerPreview.calls.length;
+        catalog.dispatchEvent({ type: "catalog:row:expand", layerId: "blocked:WMTS", target: {} });
+        assert.deepEqual(layerPreview.calls.slice(callsBeforeBlockedExpand), [["close"]]);
+        assert.equal(preview._inlineTarget, null);
+        first.button.pressed = "true";
+        click(first.target);
+        assert.equal(events.at(-1).layerId, "first:WMTS");
 
         preview.setMap(null);
         assert.equal(container.listeners.has("click"), false);

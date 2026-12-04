@@ -153,6 +153,7 @@ class LayerPreview {
     /**
      * Ouvre l'aperçu de `layerId`. Remplace l'aperçu en cours le cas échéant.
      * Avec le déclencheur "pointer", rien n'est fait avant `intentDelay` (PRV-FUN-014).
+     * Une couche dont `preview.disabled` vaut true ne peut pas être prévisualisée.
      *
      * @param {String} layerId - identifiant de la couche
      * @param {Object} [opts] - options
@@ -161,6 +162,10 @@ class LayerPreview {
      */
     open (layerId, { trigger = "pointer", target } = {}) {
         if (this._disposed) {
+            return;
+        }
+        if (this.options.resolveLayer(layerId)?.preview?.disabled === true) {
+            this._doClose();
             return;
         }
         clearTimeout(this._closeTimer);

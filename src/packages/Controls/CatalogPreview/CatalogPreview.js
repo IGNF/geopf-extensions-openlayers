@@ -200,6 +200,11 @@ class CatalogPreview extends Control {
         this._listen("catalog:row:expand", (e) => {
             const layerId = this._layerIdOf(e);
             if (this._layerPreview && layerId && e.target) {
+                if (this._isPreviewDisabled(layerId)) {
+                    this._inlineTarget = null;
+                    this._layerPreview.close();
+                    return;
+                }
                 this._inlineTarget = e.target;
                 this._layerPreview.open(layerId, { trigger : "inline", target : e.target });
             }
@@ -273,6 +278,15 @@ class CatalogPreview extends Control {
         }
         const i = id.lastIndexOf(":");
         return i > 0 ? this._catalog.getLayer(id.slice(0, i), id.slice(i + 1)) : undefined;
+    }
+
+    /**
+     * @param {String} id - identifiant de couche
+     * @returns {Boolean} si l'aperçu est désactivé
+     * @private
+     */
+    _isPreviewDisabled (id) {
+        return this._resolveLayer(id)?.preview?.disabled === true;
     }
 
     /**
@@ -384,6 +398,13 @@ class CatalogPreview extends Control {
                 return;
             }
             if (button.getAttribute("aria-pressed") === "true") {
+                if (this._isPreviewDisabled(input.dataset.layer)) {
+                    if (activeDetail) {
+                        this._catalog.dispatchEvent({ type : "catalog:row:collapse" });
+                        activeDetail = null;
+                    }
+                    return;
+                }
                 let target = detail.querySelector(".gpf-layer-preview-inline");
                 if (!target) {
                     target = document.createElement("div");

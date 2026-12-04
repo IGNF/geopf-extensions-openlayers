@@ -456,7 +456,7 @@ Estimations indicatives à réviser après examen des fabriques de couches et co
 ```json
 {
   "layers": {
-    "ELEVATION.CONTOUR.LINE": {
+    "BDTOPO_V3:batiment$GEOPORTAIL:OGC:WFS": {
       "preview": {
         "zone": { "center": [6.1, 45.2], "scaleDenominator": 50000 },
         "disabled": false
@@ -470,7 +470,10 @@ Estimations indicatives à réviser après examen des fabriques de couches et co
 |---|---|---|
 | `preview.zone.center` | `[lon, lat]` | Centre imposé, en degrés EPSG:4326, s'il est dans l'emprise (PRV-FUN-036) |
 | `preview.zone.scaleDenominator` | nombre | Échelle forcée, bornée à la plage de la couche |
-| `preview.disabled` | booléen | Supprime le déclencheur (PRV-FUN-037) |
+| `preview.disabled` | booléen | Si `true`, désactive l'aperçu au survol, au clavier et dans le détail ; `false` ou absent laisse l'aperçu actif (PRV-FUN-037) |
+
+La clé de couche doit correspondre à celle du catalogue. Une désactivation s'applique même
+si `preview.zone` est renseigné ; les autres couches restent prévisualisables.
 
 ---
 
