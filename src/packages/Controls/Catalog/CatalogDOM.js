@@ -301,7 +301,7 @@ var CatalogDOM = {
         // l'activation/désactivation est gérée dans le listener de l'onglet
         // cf. this.onSelectCatalogTabClick
         var tmplSearchSpecificBar = (active, title) => {
-            var className = "gpf-hidden";
+            var className = "gpf-hidden GPelementHidden";
             if (active) {
                 className = "fr-tabs__panel--selected";
             }                
@@ -700,7 +700,7 @@ var CatalogDOM = {
                         style="position: relative;">
                     </button>
                 </div>
-                <div class="gpf-hidden catalog-layer-info fr-mt-2w" id="catalog-info-more-${i}-${categoryId}">
+                <div class="gpf-hidden GPelementHidden catalog-layer-info fr-mt-2w" id="catalog-info-more-${i}-${categoryId}">
                     <p class="fr-hint-text" style="word-break: break-all;">
                         ${name} - ${service}
                     </p>
@@ -998,7 +998,7 @@ var CatalogDOM = {
                     }
                     if (e.target.ariaPressed === "true") {
                         collapse.classList.add("gpf-visible");
-                        collapse.classList.remove("gpf-hidden");
+                        collapse.classList.remove("gpf-hidden", "GPelementHidden");
                         // scroll auto sur le bouton cliqué (dsfr oblige de passer par scrollTop sur le container au lieu de scrollIntoView)
                         button.closest("div[id^=\"tabpanel-\"]");
                         const container = button.closest("div[id^=\"tabpanel-\"]");
@@ -1012,7 +1012,7 @@ var CatalogDOM = {
                         });
                     } else {
                         collapse.classList.remove("gpf-visible");
-                        collapse.classList.add("gpf-hidden");
+                        collapse.classList.add("gpf-hidden", "GPelementHidden");
                     }
                     // appel gestionnaire d'evenement pour traitement :
                     // - afficher les infos de la rubrique "En savoir plus"

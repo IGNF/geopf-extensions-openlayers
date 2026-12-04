@@ -78,6 +78,9 @@ button[aria-expanded="true"].GPcatalogButtonSection span.GPshowCatalogAdvancedTo
     background-image: url("img/GPcatalogTools.png");
 }
 
+/* chevron des regroupements : marqué .gpf-hidden dans le DOM (masqué en DSFR),
+   il reste visible en Classic car .gpf-hidden n'y est pas défini ; si cette
+   classe rejoint le socle Classic, le chevron disparaîtra */
 .GPshowCatalogAdvancedTools {
     display: inline-block;
     width: 28px;
@@ -97,12 +100,6 @@ button[aria-expanded="true"].GPcatalogButtonSection span.GPshowCatalogAdvancedTo
 /* communes (GPinput, GPsubmit, fr-sr-only, focus) restent dans  */
 /* GPFgeneralWidget.css.                                         */
 /*****************************************************************/
-
-/* éléments masqués par le widget avec .gpf-hidden : recherche
-   dans une catégorie sans option search, fiche « En savoir plus » fermée */
-dialog[id^="GPcatalogPanel-"] :is(#catalog-container-search-specific, .catalog-layer-info).gpf-hidden {
-    display: none;
-}
 
 /* barres de recherche (globale et par catégorie) */
 dialog[id^="GPcatalogPanel-"] .catalog-container-search-global {
