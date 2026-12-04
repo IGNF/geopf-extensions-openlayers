@@ -1,0 +1,113 @@
+{{#extend "ol-sample-modules-dsfr-layout"}}
+
+{{#content "vendor"}}
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalog.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalog.js"></script>
+        <!-- Prévisualisation des couches du Catalogue (SPEC-CAT-PRV-001) -->
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalogPreview.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalogPreview.js"></script>
+{{/content}}
+
+{{#content "head"}}
+        <title>Sample OpenLayers LayerCatalog avec prévisualisation des couches</title>
+{{/content}}
+
+{{#content "style"}}
+        <style>
+            div#map {
+                width: 100%;
+                height: 500px;
+                background-image:url("{{ resources }}/geoportal-waiting.gif");
+                background-position:center center;
+                background-repeat:no-repeat;
+            }
+            pre#preview-log {
+                max-height: 12rem;
+                overflow: auto;
+                padding: 0.5rem;
+                font-size: 0.75rem;
+                background: var(--background-alt-grey, #f6f6f6);
+            }
+        </style>
+{{/content}}
+
+{{#content "body"}}
+        <h2>Gestionnaire de catalogue avec prévisualisation des couches au survol</h2>
+        <p>
+            Survolez une couche du catalogue : après un court délai d'intention, une mini-carte s'ouvre
+            à côté de la ligne. <kbd>Échap</kbd> la ferme.
+        </p>
+        <!-- map -->
+        <div id="map">
+        </div>
+{{/content}}
+
+{{#content "js"}}
+        <script type="text/javascript">
+            if (window.Gp) {
+                // activation des loggers
+                Gp.Logger.enableAll();
+            }
+
+            async function getData () {
+                var response = await fetch("{{ resources }}/data/configuration/config-catalog.json", {});
+                var data = await response.json();
+                if (response.status !== 200) {
+                    throw new Error("Erreur de récupération du JSON !");
+                }
+                return data;
+            }
+            var data = getData();
+
+            var map;
+            var createMap = function() {
+                // on cache l'image de chargement du Géoportail.
+                document.getElementById('map').style.backgroundImage = 'none';
+
+                // Création de la map
+                map = new ol.Map({
+                    target : "map",
+                    layers : [
+                        new ol.layer.Tile({
+                            source: new ol.source.OSM(),
+                            opacity: 0.5
+                        })
+                    ],
+                    view : new ol.View({
+                        center : [288074.8449901076, 6247982.515792289],
+                        zoom : 8
+                    })
+                });
+
+                data.then( data => {
+                    var catalog = new ol.control.Catalog({
+                        position: "top-left",
+                        configuration : {
+                            type : "json",
+                            data : data
+                        }
+                    });
+                    map.addControl(catalog);
+                    
+                    var preview = new ol.control.CatalogPreview({
+                        catalog : catalog
+                    });
+                    map.addControl(preview);
+                })
+
+            };
+
+            Gp.Services.getConfig({
+                customConfigFile : "{{ resources }}/data/configuration/config-catalog.json",
+                callbackSuffix : "",
+                // apiKey: "{{ apikey }}",
+                timeOut : 20000,
+                onSuccess : createMap,
+                onFailure : (e) => {
+                    console.error(e);
+                }
+            });
+        </script>
+{{/content}}
+
+{{/extend}}

@@ -1,3 +1,5 @@
+import { getTransform, transformExtent } from "ol/proj.js";
+
 /**
  * `computePreviewView` choisit où et à quelle échelle afficher l’aperçu, 
  * selon l’emprise et les échelles de la couche :
@@ -16,6 +18,14 @@
  * Vérifie si une valeur est un nombre fini.
  */
 const isNum = Number.isFinite;
+
+/**
+ * Vérifie si l'emprise doit être convertie en EPSG:4326.
+ *
+ * @param {String} crs - CRS de l'emprise
+ * @returns {Boolean} une transformation est nécessaire
+ */
+const isNeedToTransform = (crs) => crs !== "EPSG:4326";
 
 /**
  * Vérifie si l'emprise des contraintes de la couche est valide.
@@ -79,17 +89,38 @@ const clamp = (s, { min, max }) => Math.min(Math.max(s, min), max);
  * Choisit la vue de l'aperçu (fonction pure, annexe A.2).
  *
  * @param {Object} p - paramètres
- * @param {Object} p.constraint - globalConstraint de la couche {bbox, minScaleDenominator, maxScaleDenominator}
+ * @param {Object} p.constraint - globalConstraint de la couche {bbox, crs, minScaleDenominator, maxScaleDenominator}
  * @param {Object|null} [p.current] - vue courante {center:[lon,lat], scaleDenominator}
  * @param {Array} p.zones - zones de référence
  * @param {Number} p.referenceScale - dénominateur d'échelle de référence
  * @returns {Object|null} {mode, center, scaleDenominator, zone?} ou null (pas de vue possible)
  */
 const computePreviewView = ({ constraint, current = null, zones, referenceScale }) => {
-    const bbox = validBbox(constraint && constraint.bbox);
+    const sourceBbox = constraint && constraint.bbox;
+    if (!sourceBbox) {
+        return null;
+    }
+    const { left, bottom, right, top } = sourceBbox;
+    if (![left, bottom, right, top].every(isNum) || left >= right || bottom >= top) {
+        return null;
+    }
+    let geographicBbox = sourceBbox;
+
+    const crs = constraint.crs ?? "EPSG:4326";
+    if (isNeedToTransform(crs)) {
+        // on souhaite une emprise géographique en EPSG:4326
+        if (!getTransform(crs, "EPSG:4326")) {
+            throw new Error(`Impossible de convertir l'emprise de ${crs} vers EPSG:4326`);
+        }
+        const [west, south, east, north] = transformExtent([left, bottom, right, top], crs, "EPSG:4326");
+        geographicBbox = { left : west, bottom : south, right : east, top : north };
+    }
+
+    const bbox = validBbox(geographicBbox);
     if (!bbox) {
         return null;
     }
+
     const range = scaleRange(constraint);
 
     const c = current && current.center;

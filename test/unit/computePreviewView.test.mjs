@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { transformExtent } from "ol/proj.js";
 import computePreviewView from "../../src/packages/Controls/CatalogPreview/computePreviewView.js";
 
 const france = { left : -5, bottom : 41, right : 10, top : 51 };
@@ -42,6 +43,38 @@ test("bbox-center : aucune zone dans l'emprise", () => {
 test("emprise invalide ou absente : aucune vue", () => {
     assert.equal(computePreviewView({ constraint : {}, current : paris, zones, referenceScale }), null);
     assert.equal(computePreviewView({ constraint : { bbox : { left : 5, bottom : 0, right : 1, top : 1 } }, zones, referenceScale }), null);
+    assert.equal(computePreviewView({ constraint : { crs : "EPSG:3857", bbox : { left : 5, bottom : 0, right : 1, top : 1 } }, zones, referenceScale }), null);
+    assert.equal(computePreviewView({ constraint : { crs : "EPSG:3857", bbox : { left : 0, bottom : NaN, right : 1, top : 1 } }, zones, referenceScale }), null);
+});
+
+test("emprise EPSG:3857 convertie en degrés pour le choix de vue", () => {
+    const [left, bottom, right, top] = transformExtent([-5, 41, 10, 51], "EPSG:4326", "EPSG:3857");
+    const bbox = { left, bottom, right, top };
+    const constraint = { bbox, crs : "EPSG:3857" };
+    const original = { ...bbox };
+
+    const currentView = computePreviewView({ constraint, current : paris, zones, referenceScale });
+    assert.equal(currentView.mode, "current");
+    assert.deepEqual(currentView.center, paris.center);
+
+    const zoneView = computePreviewView({ constraint, zones, referenceScale });
+    assert.equal(zoneView.mode, "reference-zone");
+    assert.equal(zoneView.zone.id, "paris");
+
+    const centerView = computePreviewView({ constraint, zones : [], referenceScale });
+    assert.equal(centerView.mode, "bbox-center");
+    assert.ok(Math.abs(centerView.center[0] - 2.5) < 1e-10);
+    assert.ok(Math.abs(centerView.center[1] - 46) < 1e-10);
+    assert.deepEqual(bbox, original);
+});
+
+test("emprise géographique explicite et CRS non transformable", () => {
+    const view = computePreviewView({ constraint : { bbox : france, crs : "EPSG:4326" }, current : paris, zones, referenceScale });
+    assert.equal(view.mode, "current");
+    assert.throws(
+        () => computePreviewView({ constraint : { bbox : france, crs : "EPSG:999999" }, zones, referenceScale }),
+        /EPSG:999999/
+    );
 });
 
 test("plage d'échelles inversée tolérée", () => {

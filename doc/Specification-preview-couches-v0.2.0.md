@@ -77,7 +77,7 @@ La prévisualisation ne remplace, ne modifie et ne réinterprète pas les vignet
 | Bulle | Conteneur flottant de la mini-carte ouvert par un déclencheur (mode « popover »). |
 | Mode intégré | Conteneur de la mini-carte dans le détail déplié d'une ligne (mode « inline »). |
 | Vue courante | Centre (longitude, latitude) et dénominateur d'échelle de la carte principale. |
-| Emprise | `globalConstraint.bbox` du catalogue, en degrés (`left`, `bottom`, `right`, `top`). |
+| Emprise | `globalConstraint.bbox` du catalogue (`left`, `bottom`, `right`, `top`), dans le CRS indiqué par `globalConstraint.crs` ou en EPSG:4326 par défaut. Elle est convertie en degrés pour le choix de vue. |
 | Plage d'échelles | `minScaleDenominator` à `maxScaleDenominator` du catalogue. |
 | Zone de référence | Point prédéfini (grande ville) utilisé quand la vue courante ne convient pas. |
 | Fond neutre | Fond cartographique discret, sur lequel la couche prévisualisée est affichée. |
@@ -446,7 +446,7 @@ Estimations indicatives à réviser après examen des fabriques de couches et co
 |---|---|
 | `name`, `title` | Identification et affichage |
 | `hidden` | Les couches cachées n'ont pas de déclencheur |
-| `globalConstraint.bbox` | Emprise en degrés (PRV-FUN-030 à 034) |
+| `globalConstraint.bbox`, `globalConstraint.crs` | Emprise dans le CRS indiqué, ou en EPSG:4326 par défaut, convertie en degrés (PRV-FUN-030 à 034) |
 | `globalConstraint.minScaleDenominator`, `maxScaleDenominator` | Plage d'échelles |
 | `serviceParams.id` | Type de service (WMTS, WMS, TMS) ; la fabrique de couche en dépend |
 | `thumbnail` | Donnée de vignette existante ; lecture seule pour cette fonctionnalité, aucun traitement spécifique |
@@ -583,7 +583,7 @@ Aucune évolution liée aux légendes n'est retenue dans cette spécification. T
 
 ```
 entrée : contrainte de la couche (emprise, plage d'échelles), vue courante (ou absente), zones
-1. si l'emprise est invalide : retourner aucune vue                                   (PRV-FUN-034)
+1. convertir l'emprise en EPSG:4326 ; si elle est invalide : retourner aucune vue    (PRV-FUN-034)
 2. si la vue courante existe et son centre est dans l'emprise :
      échelle ∈ plage  : mode current, centre et échelle courants                       (PRV-FUN-030)
      sinon            : mode scale-clamped, centre courant, échelle bornée             (PRV-FUN-031)
