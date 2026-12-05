@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { transformExtent } from "ol/proj.js";
-import computePreviewView from "../../src/packages/Controls/CatalogPreview/computePreviewView.js";
+import computePreviewView from "../../../../../src/packages/Controls/CatalogPreview/computePreviewView.js";
 
 const france = { left : -5, bottom : 41, right : 10, top : 51 };
 const paris = { center : [2.35, 48.85], scaleDenominator : 25000 };

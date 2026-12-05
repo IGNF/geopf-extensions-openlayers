@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import createPreviewDom, { LABELS } from "../../src/packages/Controls/CatalogPreview/PreviewDom.js";
+import createPreviewDom, { LABELS } from "../../../../../src/packages/Controls/CatalogPreview/PreviewDom.js";
 
 function createDocument () {
     return {

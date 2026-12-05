@@ -408,11 +408,15 @@ src/
         PreviewDom.js         # DOM et états de l'aperçu
         computePreviewView.js # Choix de vue, fonction pure
         LruCache.js           # Cache des couches
-        *.test.mjs
     CSS/
       Controls/CatalogPreview/
         GPFcatalogPreview.css
     Utils/
+test/
+  unit/
+    packages/
+      Controls/CatalogPreview/
+        *.test.mjs
 ```
 
 L'organisation suit le dépôt des extensions OpenLayers : `CatalogPreview` est bien un contrôle OpenLayers, mais sa mini-carte demeure isolée et ne modifie pas la carte principale.
@@ -504,13 +508,13 @@ Méthodes : **T** test automatisé, **D** démonstration, **I** inspection, **A*
 
 | Exigences | Méthode | Vérification |
 |---|---|---|
-| PRV-FUN-030 à 034 | T | `test/unit/computePreviewView.test.mjs` (existant, 9 tests) |
+| PRV-FUN-030 à 034 | T | `test/unit/packages/Controls/CatalogPreview/computePreviewView.test.mjs` |
 | PRV-DES-010, 011 ; PRV-FUN-050, 051 | T | `test/machine-lru.test.ts` (existant, 7 tests) |
 | PRV-PERF-021 | T | Test du cache LRU (existant) |
 | PRV-DES-023 | T | Test d'aller-retour résolution/échelle (existant) |
-| PRV-FUN-010, 011, 012, 013, 014, 034, 042, 050, 051, 052 ; PRV-PERF-030 (erreur au délai) | T | Tests ciblés `test/unit/LayerPreviewFallback.test.mjs` et `test/unit/PreviewDom.test.mjs` |
-| PRV-FUN-026 | T | `test/unit/CatalogPreviewConfig.test.mjs` : configuration construite depuis le catalogue lorsque `Gp.Config` est absente |
-| PRV-OBS-001 à 003 (`add`) | T | `test/unit/LayerPreviewAdd.test.mjs` et vérification du relais Catalogue dans `test/unit/CatalogPreviewCollapse.test.mjs` |
+| PRV-FUN-010, 011, 012, 013, 014, 034, 042, 050, 051, 052 ; PRV-PERF-030 (erreur au délai) | T | Tests ciblés `test/unit/packages/Controls/CatalogPreview/LayerPreviewFallback.test.mjs` et `test/unit/packages/Controls/CatalogPreview/PreviewDom.test.mjs` |
+| PRV-FUN-026 | T | `test/unit/packages/Controls/CatalogPreview/CatalogPreviewConfig.test.mjs` : configuration construite depuis le catalogue lorsque `Gp.Config` est absente |
+| PRV-OBS-001 à 003 (`add`) | T | `test/unit/packages/Controls/CatalogPreview/LayerPreviewAdd.test.mjs` et vérification du relais Catalogue dans `test/unit/packages/Controls/CatalogPreview/CatalogPreviewCollapse.test.mjs` |
 | PRV-PERF-001 | T | À écrire : bout en bout avec comptage des requêtes |
 | PRV-ACC-001 à 004 | T, D | À écrire : bout en bout clavier ; axe-core ; essai avec lecteur d'écran |
 | PRV-FUN-012, 040 à 043 | T | À écrire : bout en bout en émulation tactile |

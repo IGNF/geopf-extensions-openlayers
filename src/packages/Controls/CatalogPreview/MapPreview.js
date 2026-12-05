@@ -1,6 +1,6 @@
-import Map from "ol/Map";
-import View from "ol/View";
-import { fromLonLat, getPointResolution } from "ol/proj";
+import Map from "ol/Map.js";
+import View from "ol/View.js";
+import { fromLonLat, getPointResolution } from "ol/proj.js";
 import LayerUtils from "../../Utils/LayerUtils.js";
 
 const OK_EVENTS = ["tileloadend", "imageloadend"];

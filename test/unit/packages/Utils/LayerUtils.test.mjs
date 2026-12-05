@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import LayerUtils from "../../src/packages/Utils/LayerUtils.js";
+import LayerUtils from "../../../../src/packages/Utils/LayerUtils.js";
 
 test("conversion entre résolution au sol et dénominateur d'échelle OGC", () => {
     assert.ok(Math.abs(LayerUtils.getScaleDenominatorFromGroundResolution(14) - 50000) < 1e-8);
