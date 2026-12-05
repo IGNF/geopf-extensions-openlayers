@@ -100,7 +100,7 @@ const createPreviewDom = (doc = document) => {
             root.classList.add("gpf-layer-preview--error");
             status.textContent = LABELS.error;
             note.textContent = LABELS.errorNote;
-            retry.hidden = false; // « Réessayer » en mode intégré (PRV-FUN-042)
+            retry.hidden = false; // « Réessayer » est disponible dans les deux modes (PRV-FUN-042)
             mapEl.setAttribute("aria-label", LABELS.error);
         },
         destroy () {

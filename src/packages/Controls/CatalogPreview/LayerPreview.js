@@ -5,6 +5,7 @@ import MapPreview from "./MapPreview.js";
 
 /** Échelle de référence des zones (annexe A.1). */
 const REF_SCALE = 50000;
+const ADD_ATTRIBUTION_WINDOW = 10000;
 
 /** 
  * Zones de référence,
@@ -29,7 +30,7 @@ const DEFAULTS_ZONES = [
  * Valeurs par défaut des options 
  * (PRV-FUN-010, PRV-PERF-021, PRV-PERF-030).
  */
-const DEFAULTS_OPTIONS = {
+export const DEFAULTS_OPTIONS = {
     intentDelay : 350,
     closeDelay : 150,
     loadTimeout : 6000,
@@ -116,6 +117,7 @@ class LayerPreview {
         this._mapPreview = null;
         this._activeId = null; // id de l'aperçu demandé/ouvert
         this._lastTrigger = null;
+        this._openedAt = null;
         this._token = 0; // invalide les chargements obsolètes (PRV-FUN-054)
         this._intentTimer = null;
         this._closeTimer = null;
@@ -143,9 +145,10 @@ class LayerPreview {
         this._dom.root.addEventListener("pointerleave", this._onRootLeave);
         this._dom.onRetry(() => {
             const id = this._activeId;
+            const trigger = this._lastTrigger === "inline" ? "inline" : "focus";
             this._activeId = null;
             if (id) {
-                this.open(id, { trigger : "inline" });
+                this.open(id, { trigger });
             }
         });
     }
@@ -177,6 +180,7 @@ class LayerPreview {
         const myToken = ++this._token;
         this._activeId = layerId;
         this._lastTrigger = trigger;
+        this._openedAt = null;
 
         // Conteneur du moment : on déplace le DOM de l'aperçu, la carte suit.
         if (target && target !== this._host) {
@@ -216,6 +220,29 @@ class LayerPreview {
             return;
         }
         this._doClose(); // rien d'affiché si l'intention n'est pas écoulée : on annule tout de suite
+    }
+
+    /**
+     * Consigne l'ajout de la couche prévisualisée au Catalogue, s'il est encore actif.
+     * @param {Object} event - événement `catalog:layer:add`
+     */
+    recordLayerAdd (event) {
+        if (this._disposed || this._activeId === null || this._openedAt === null) {
+            return;
+        }
+        const entry = this.options.resolveLayer(this._activeId);
+        if (!entry || entry.name !== event.name || entry.service !== event.service) {
+            return;
+        }
+        const duration = performance.now() - this._openedAt;
+        if (duration < 0 || duration > ADD_ATTRIBUTION_WINDOW) {
+            return;
+        }
+        this._emit("add", {
+            layerId : this._activeId,
+            trigger : this._lastTrigger,
+            value : Math.round(duration)
+        });
     }
 
     /**
@@ -277,6 +304,7 @@ class LayerPreview {
         this._token++;
         this._activeId = null;
         this._lastTrigger = null;
+        this._openedAt = null;
         document.removeEventListener("keydown", this._onKeyDown);
         if (this._mapPreview) {
             this._mapPreview.clearLayer(); // la couche reste en cache
@@ -293,6 +321,7 @@ class LayerPreview {
     async _run (layerId, trigger, myToken) {
         const stale = () => this._disposed || myToken !== this._token;
         const t0 = performance.now();
+        this._openedAt = t0;
         if (performance.mark) {
             performance.mark("prv:open");
         }

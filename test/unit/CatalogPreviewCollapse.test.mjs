@@ -12,6 +12,7 @@ test("le pont optionnel des détails gère les lignes dynamiques et son cycle de
             setMap() {}
             open(...args) { this.calls.push(["open", ...args]); }
             close(...args) { this.calls.push(["close", ...args]); }
+            recordLayerAdd(...args) { this.calls.push(["recordLayerAdd", ...args]); }
             dispose() { this.disposed = true; }
         }
     `)}`;
@@ -84,6 +85,9 @@ test("le pont optionnel des détails gère les lignes dynamiques et son cycle de
         const firstListener = container.listeners.get("click");
         catalog.dispatchEvent({ type: "catalog:loaded" });
         assert.equal(container.listeners.get("click"), firstListener);
+        const addedLayer = { type: "catalog:layer:add", name: "first", service: "WMTS" };
+        catalog.dispatchEvent(addedLayer);
+        assert.deepEqual(layerPreview.calls.at(-1), ["recordLayerAdd", addedLayer]);
         const click = target => container.listeners.get("click")({ target });
         click({ closest: () => null });
         const first = row("first:WMTS");

@@ -3,11 +3,10 @@
 | Champ | Valeur |
 |---|---|
 | Identifiant | SPEC-CAT-PRV-001 |
-| Version | 0.2.0 |
-| Statut | Brouillon, pour étude |
-| Date | 2026-12-01 |
-| Périmètre | Extension JavaScript de prévisualisation des couches, destinée à être injectée dans le widget « Catalogue » |
-| Documents liés | `01-ux/maquettes-previsualisation.html` (MAQ-01, MAQ-02), `03-implementation/` (squelette testé), synthèse de la réflexion (document joint) |
+| Version | 0.3.0 |
+| Statut | en cours de lecture |
+| Date | 2026-12-05 |
+| Périmètre | Contrôle OpenLayers de prévisualisation des couches du widget « Catalogue » |
 | Auteur / relecteurs | À renseigner |
 
 ## Historique des versions
@@ -17,6 +16,7 @@
 | 0.1.0 | 2026-11-15 | Première rédaction : exigences, performances, proposition d'implémentation |
 | 0.1.1 | 2026-11-15 | Squelette de code reconstitué ; tests du contrôleur JavaScript et mesures de poids |
 | 0.2.0 | 2026-12-01 | Recentrage : extension JavaScript pure pour OpenLayers, injectée dans le widget Catalogue ; vignettes conservées ; légendes et gestionnaire de couches exclus |
+| 0.3.0 | 2026-12-05 | Revue finale |
 
 ## Table des matières
 
@@ -117,7 +117,7 @@ Le widget Catalogue liste 1 225 couches réparties en 697 services WMTS, 488 WMS
 | Id | Hypothèse ou dépendance | À confirmer |
 |---|---|---|
 | H1 | L'extension est écrite en JavaScript pur et s'appuie sur OpenLayers ; elle ne dépend d'aucun framework UI | Oui |
-| H2 | Le widget Catalogue peut fournir à l'extension une fabrique de couche et les informations de vue nécessaires | Oui |
+| H2 | Le contrôle `CatalogPreview`, ajouté après le contrôle Catalogue, peut utiliser son instance pour résoudre les couches, écouter ses événements et récupérer le contexte de vue | Oui |
 | H3 | Les services de tuiles (`data.geopf.fr`) sont déjà autorisés par la politique de sécurité du contenu pour la carte principale | Oui |
 | H4 | Les requêtes de tuiles par `<img>` ne nécessitent pas de CORS (aucun accès aux pixels) | Oui, sur un échantillon de couches |
 | H5 | Le catalogue fournit `globalConstraint.bbox` et la plage d'échelles pour toutes les couches affichées | Oui |
@@ -146,6 +146,7 @@ Le widget Catalogue liste 1 225 couches réparties en 697 services WMTS, 488 WMS
 | PRV-FUN-023 | Le titre issu du catalogue DOIT être rendu comme texte, jamais comme HTML (PRV-SEC-003). |
 | PRV-FUN-024 | La mini-carte DOIT être non interactive (ni défilement, ni zoom, ni contrôles) et NE DOIT PAS capter les gestes ni le défilement de la page. |
 | PRV-FUN-025 | La prévisualisation NE DOIT PAS modifier les données ni le rendu de la vignette (`thumbnail`) de la ligne. |
+| PRV-FUN-026 | La création de l'aperçu NE DOIT PAS exiger que `Gp.Config` soit chargée si l'entrée du catalogue contient les paramètres nécessaires à la construction de la couche ; la fabrique DOIT alors s'appuyer sur ces paramètres. Si ni `Gp.Config` ni des paramètres suffisants ne sont disponibles, l'état d'erreur prévu par PRV-FUN-042 DOIT être affiché et la zone NE DOIT PAS rester vide. |
 
 ### 3.3 Choix de la vue
 
@@ -169,7 +170,7 @@ L'algorithme est spécifié par la fonction pure `computePreviewView` (annexe A.
 |---|---|
 | PRV-FUN-040 | Le mode intégré DOIT utiliser la même instance/API d'extension que le mode bulle, dans le conteneur fourni par le widget hôte, et charger dès l'ouverture du détail. |
 | PRV-FUN-041 | Les états (chargement, prêt, erreur) et l'indication de zone DOIVENT être identiques à ceux de la bulle. |
-| PRV-FUN-042 | En erreur, la zone DOIT afficher « Aperçu indisponible » ; en mode intégré, une action « Réessayer » DOIT être proposée. La zone NE DOIT jamais rester vide sans explication. |
+| PRV-FUN-042 | En erreur, la zone DOIT afficher « Aperçu indisponible » et une action « Réessayer » DOIT être proposée dans la bulle comme en mode intégré. La zone NE DOIT jamais rester vide sans explication. |
 | PRV-FUN-043 | La fermeture du détail DOIT fermer l'aperçu intégré et invalider tout chargement en cours. |
 
 ### 3.5 Cycle de vie
@@ -198,9 +199,10 @@ L'algorithme est spécifié par la fonction pure `computePreviewView` (annexe A.
 | AC-03 | **Étant donné** le focus clavier sur l'icône d'œil, **alors** l'aperçu s'ouvre immédiatement ; **quand** j'appuie sur Échap, **alors** il se ferme et le focus reste sur l'icône. | 011, 050 |
 | AC-04 | **Étant donné** une couche limitée à la Guadeloupe et une vue courante sur Paris, **alors** l'aperçu est centré sur Pointe-à-Pitre à 1:50 000 et indique « Zone de référence : Pointe-à-Pitre ». | 032, 035 |
 | AC-05 | **Étant donné** un écran tactile, **quand** j'ouvre l'accordéon d'une ligne, **alors** la mini-carte s'affiche dans le détail sans survol. | 012, 040 |
-| AC-06 | **Étant donné** un service de tuiles indisponible, **alors** après au plus 6 s l'aperçu affiche « Aperçu indisponible » et, en mode intégré, « Réessayer ». | 042, PRV-DES-022 |
+| AC-06 | **Étant donné** un service de tuiles indisponible, **alors** après au plus 6 s l'aperçu affiche « Aperçu indisponible » et « Réessayer », en bulle comme en mode intégré. | 042, PRV-DES-022 |
 | AC-07 | **Étant donné** un aperçu en cours, **quand** je coche la couche, **alors** elle est ajoutée immédiatement et l'aperçu ne modifie ni la sélection ni le permalien avant l'ajout. | 053, 060 |
 | AC-08 | **Étant donné** l'économie de données active, **alors** le survol n'ouvre rien ; l'icône d'œil fonctionne. | 013 |
+| AC-09 | **Étant donné** que `Gp.Config` n'est pas chargée mais que l'entrée du catalogue contient les paramètres nécessaires, **quand** j'ouvre l'aperçu, **alors** la couche est construite depuis cette entrée. Si les paramètres nécessaires manquent également, l'erreur « Aperçu indisponible » s'affiche. | 026, 042 |
 
 ---
 
@@ -251,7 +253,7 @@ Les maquettes MAQ-01 (bulle) et MAQ-02 (mode intégré et états) font foi pour 
 
 | Id | Exigence |
 |---|---|
-| PRV-DES-001 | La logique de décision (choix de vue, automate d'états, cache) DOIT être en fonctions pures, testables sans navigateur ni OpenLayers. |
+| PRV-DES-001 | Le choix de vue DOIT être une fonction pure, testable sans navigateur ni OpenLayers. Le contrôle peut porter l'état du cycle de vie et les effets OpenLayers/DOM. |
 | PRV-DES-002 | La fonction DEVRAIT être activable par un drapeau de configuration (`catalog.layerPreview`) pour un déploiement progressif. |
 | PRV-DES-003 | Le code DOIT être compatible avec les navigateurs pris en charge par le projet et ne DOIT PAS exiger d'API sans repli (la détection `saveData` est optionnelle). |
 
@@ -273,7 +275,6 @@ Les maquettes MAQ-01 (bulle) et MAQ-02 (mode intégré et états) font foi pour 
 | Id | Exigence |
 |---|---|
 | PRV-PERF-001 | Aucune requête réseau liée à l'aperçu NE DOIT être émise à l'affichage du catalogue ni pendant l'intention. |
-| PRV-PERF-010 | Le code de la mini-carte DOIT être chargé à la demande (import dynamique) à la première ouverture. |
 | PRV-PERF-011 | Il DOIT exister au plus une instance de carte d'aperçu par panneau. |
 | PRV-PERF-012 | Le code propre à la fonction (hors OpenLayers) DEVRAIT peser **au plus 10 ko gzip**. La mesure doit être refaite sur le bundle JavaScript final des extensions OpenLayers ; les mesures du squelette antérieur ne sont pas représentatives de cette architecture. |
 | PRV-PERF-020 | Un aperçu NE DOIT PAS émettre plus de **12 requêtes de tuiles** (6 couche, 6 fond) ; 1 requête pour une couche WMS non tuilée. |
@@ -311,120 +312,110 @@ Les maquettes MAQ-01 (bulle) et MAQ-02 (mode intégré et états) font foi pour 
 
 ### 7.1 Principe d'architecture
 
-La fonctionnalité est développée dans le dépôt des extensions OpenLayers, en **JavaScript pur**. Elle ne contient aucun intégration UI du widget hôte, contrôleur JavaScript, code spécifique à cartes.gouv.fr ni dépendance à un framework de présentation.
+La fonctionnalité est développée dans le dépôt des extensions OpenLayers sous la forme du contrôle public `ol.control.CatalogPreview`. Ce contrôle est ajouté à la même carte OpenLayers que le contrôle Catalogue et reçoit l'instance de ce dernier. Il orchestre les événements et les ponts DOM du Catalogue, puis délègue le rendu à `LayerPreview`, qui reçoit les fabriques de couches, le résolveur du catalogue et le contexte de vue.
 
-Le widget Catalogue est un consommateur de l'extension. Il conserve la responsabilité de son interface (lignes, vignettes, accordéons, déclencheurs et conteneurs) et injecte l'extension en lui fournissant les dépendances nécessaires.
+Le widget Catalogue conserve la responsabilité de ses lignes, vignettes, accordéons et déclencheurs. `CatalogPreview` ne remplace ni ne modifie ces éléments ; il crée et positionne le conteneur de la bulle et peut, si l'option correspondante est activée, relier les interactions DOM existantes au mode intégré.
 
 ```mermaid
 flowchart LR
   subgraph OpenLayersExtensions["Extensions OpenLayers — JavaScript pur"]
-    API["LayerPreview API"]
-    Controller["Contrôleur : événements, délais, états"]
+    Control["CatalogPreview — ol.control.Control"]
+    Preview["LayerPreview — cycle de vie, délais, états"]
     View["Choix de vue"]
     PreviewMap["Mini-carte OpenLayers isolée"]
     Cache["Cache des couches"]
-    API --> Controller
-    Controller --> View
-    Controller --> PreviewMap
-    Controller --> Cache
+    Control --> Preview
+    Preview --> View
+    Preview --> PreviewMap
+    Preview --> Cache
   end
   subgraph Catalogue["Widget Catalogue — hôte UI"]
+    Catalog["Instance ol.control.Catalog"]
     Rows["Lignes du catalogue"]
     Trigger["Survol / focus / activation"]
-    Host["Conteneur injecté"]
+    Catalog --> Rows
     Rows --> Trigger
-    Trigger --> Host
   end
-  Host --> API
-  API --> Factory["Fabrique de couche fournie par l'hôte"]
-  API --> Context["Vue courante et données catalogue fournies par l'hôte"]
+  Catalog --> Control
+  Control --> Factory["Fabriques Geoportal de couche et de fond"]
+  Control --> Context["Données du catalogue et vue de la carte"]
 ```
 
 ### 7.2 Responsabilités
 
 | Élément | Responsabilité |
 |---|---|
-| Extension OpenLayers | Créer et piloter la mini-carte, gérer le cycle de vie, les états, les délais, le cache, le choix de vue et les erreurs |
-| Widget Catalogue | Déclencher l'ouverture/fermeture, fournir le conteneur DOM, le contexte de vue, les données de couche et les fonctions d'adaptation |
-| Fabrique de couche | Construire une couche OpenLayers compatible avec une carte indépendante |
+| Contrôle `CatalogPreview` | S'abonner aux événements du Catalogue, relier les interactions optionnelles, résoudre les couches, fournir les fabriques internes et transmettre la vue courante |
+| Contrôle Catalogue | Fournir l'instance, les données de couche et les événements `catalog:loaded`, `catalog:layer:add` et, selon l'intégration, les événements de survol et de détail |
+| `LayerPreview` | Gérer l'ouverture/fermeture, les états, les délais, le cache, le choix de vue, les erreurs, le rendu et l'instrumentation |
+| Fabriques internes | Construire des couches Geoportal dédiées à la mini-carte, sans les partager avec la carte principale |
 | Carte principale | Fournir une photographie de son état de vue ; elle n'est jamais modifiée par la prévisualisation |
 
-### 7.3 Contrat d'API JavaScript proposé
+### 7.3 Contrat d'API JavaScript
 
-L'API est indépendante du DOM du Catalogue et ne connaît ni ses composants ni son framework. Les noms ci-dessous constituent une proposition de contrat à valider avec les conventions du dépôt.
+L'API publique est le contrôle OpenLayers `CatalogPreview`. Il reçoit une instance du Catalogue déjà créée ; il ne reçoit pas de fabrique ou de résolveur depuis l'hôte. Le contrôle construit ces dépendances à partir des couches Geoportal et des données de l'instance Catalogue.
 
 ```js
-import { createLayerPreview } from '@ignf/geopf-extensions-openlayers';
+import { CatalogPreview } from '@ignf/geopf-extensions-openlayers';
 
-const preview = createLayerPreview({
-  target: previewElement,
-  createLayer: (layerEntry) => layerFactory.create(layerEntry),
-  createBasemap: () => layerFactory.neutralBasemap(),
-  getCurrentView: () => map.getView(),
-  resolveLayer: (layerId) => catalog.getLayer(layerId),
+const catalog = new ol.control.Catalog({ position: 'top-left' });
+map.addControl(catalog);
+
+const catalogPreview = new CatalogPreview({
+  catalog,
   onEvent: (event) => analytics.track(event),
 });
-
-// À l'ouverture d'un aperçu
-preview.open(layerId, { trigger: 'pointer' });
-
-// À la fermeture
-preview.close();
-
-// À la destruction du widget ou du panneau
-preview.dispose();
+map.addControl(catalogPreview);
 ```
 
 Principes du contrat :
-- `createLayerPreview(options)` retourne une instance isolée et pilotable.
-- `target` est un élément DOM fourni par le widget hôte ; l'extension ne crée ni ne positionne les lignes du catalogue.
-- `createLayer` et `createBasemap` sont des points d'injection ; l'extension ne duplique pas la logique métier de création des couches.
-- `getCurrentView` fournit les coordonnées et l'échelle de la vue principale sous une forme documentée et indépendante de son instance OpenLayers.
-- `resolveLayer` permet de résoudre un identifiant vers l'entrée de catalogue ; l'extension ne charge ni ne possède le catalogue.
-- `open`, `close`, `dispose` contrôlent explicitement le cycle de vie.
-- Les événements de sortie sont émis via un callback générique ; aucun couplage direct à Matomo n'est imposé.
-- L'extension ne doit pas prendre possession du DOM extérieur à `target`.
+- `catalog` DOIT être une instance du contrôle Catalogue, créée avant `CatalogPreview`.
+- `CatalogPreview` est exporté par le module des extensions OpenLayers et exposé en bundle comme `ol.control.CatalogPreview`.
+- `onEvent` est un callback optionnel pour les événements `open`, `ready`, `warning`, `error` et `add` ; aucun couplage direct à Matomo n'est imposé.
+- Le contrôle crée son propre élément de bulle ; l'hôte garde la maîtrise du DOM des lignes du Catalogue.
+- `LayerPreview` reste une classe interne, pilotée par `CatalogPreview` avec les fabriques et le résolveur appropriés.
 
 ### 7.4 Cycle de vie et isolation
 
-1. Le widget Catalogue instancie l'extension lorsqu'il initialise la zone de prévisualisation.
-2. Aucun objet carte, couche ou appel réseau n'est créé avant une demande d'ouverture.
-3. Le widget transmet l'identifiant de couche et le type de déclencheur.
-4. L'extension résout l'entrée, choisit la vue, crée/réutilise la mini-carte et affiche la couche.
-5. Le widget peut fermer l'aperçu à la sortie du pointeur, à la perte de focus, à Échap ou à la fermeture du détail.
-6. À la destruction du panneau, le widget appelle `dispose()` ; les écouteurs, minuteries, couches et ressources doivent être libérés.
+1. L'application crée le contrôle Catalogue, l'ajoute à la carte, puis crée `CatalogPreview` avec cette instance et l'ajoute à la même carte.
+2. À son ajout à la carte, `CatalogPreview` s'abonne aux événements du Catalogue. Il initialise `LayerPreview` à `catalog:loaded`, ou immédiatement si les couches sont déjà disponibles.
+3. Avant la première ouverture, aucune carte d'aperçu, couche d'aperçu ni requête réseau n'est créée.
+4. `CatalogPreview` transmet l'identifiant et le déclencheur à `LayerPreview`, qui résout l'entrée, choisit la vue et crée/réutilise la mini-carte.
+5. Le Catalogue ou les ponts DOM optionnels déclenchent la fermeture à la sortie du pointeur, à la fermeture du détail, au défilement, au changement d'onglet ou au masquage du Catalogue ; Échap ferme l'aperçu.
+6. Au retrait du contrôle de la carte, les écouteurs, minuteries, couches, cache et ressources sont libérés.
 
-L'extension peut gérer une instance de mini-carte par instance de `createLayerPreview`. Elle ne doit jamais ajouter la couche d'aperçu à la carte principale, à la sélection, au compteur de couches ou au permalien.
+Chaque instance de `CatalogPreview` gère au plus une mini-carte. Une couche d'aperçu n'est jamais ajoutée à la carte principale, à la sélection, au compteur de couches ou au permalien.
 
 ### 7.5 Gestion des interactions par l'hôte
 
-L'extension expose des opérations explicites (`open`, `close`) ; le widget hôte choisit comment les relier à son interface :
+Le contrôle écoute les événements du Catalogue ; le widget hôte reste responsable de ses déclencheurs et choisit les ponts à activer :
 - ordinateur : survol intentionnel d'une ligne, focus ou activation du contrôle d'aperçu ;
 - tactile : ouverture à la demande depuis le détail de la ligne ;
 - clavier : ouverture au focus/à l'activation, fermeture par Échap, restitution du focus gérée par le widget hôte.
 
-Les délais d'intention et de fermeture peuvent être gérés par l'extension si cela permet de garantir un comportement identique pour tous les hôtes. Dans ce cas, ils sont configurables et documentés. Le widget reste responsable du placement de la bulle et du choix du conteneur intégré.
+`hoverBridge` (activé par défaut) relaie les événements DOM de survol si le Catalogue ne les émet pas déjà. `collapseBridge` (désactivé par défaut) relaie les boutons d'expansion du détail vers le mode intégré. Les délais d'intention et de fermeture sont gérés par `LayerPreview`; le placement de la bulle est géré par `CatalogPreview`.
 
 ### 7.6 Organisation de code indicative dans les extensions OpenLayers
 
 ```text
 src/
   packages/
-    Controls/                 # Ne pas y placer cette fonctionnalité : ce n'est pas un contrôle cartographique
+    Controls/
+      CatalogPreview/
+        CatalogPreview.js     # Contrôle public ol.control.CatalogPreview et adaptateur Catalogue
+        LayerPreview.js       # Orchestration et cycle de vie interne
+        MapPreview.js         # Instance OpenLayers isolée
+        PreviewDom.js         # DOM et états de l'aperçu
+        computePreviewView.js # Choix de vue, fonction pure
+        LruCache.js           # Cache des couches
+        *.test.mjs
+    CSS/
+      Controls/CatalogPreview/
+        GPFcatalogPreview.css
     Utils/
-    LayerPreview/             # ou Preview/ selon la convention retenue
-      index.js                # API publique createLayerPreview
-      LayerPreview.js         # orchestration et cycle de vie
-      PreviewMap.js           # instance OpenLayers isolée
-      computePreviewView.js   # choix de vue, fonctions pures
-      previewMachine.js       # automate d'états, fonction pure
-      LruCache.js             # cache des couches
-      zones.js                # zones de référence
-      constants.js
-      *.test.js
 ```
 
-Le nom et le chemin définitifs du package doivent respecter l'organisation réelle du dépôt. La fonctionnalité est une extension injectable, pas un `Control` OpenLayers au sens d'un contrôle cartographique intégré à la carte principale.
+L'organisation suit le dépôt des extensions OpenLayers : `CatalogPreview` est bien un contrôle OpenLayers, mais sa mini-carte demeure isolée et ne modifie pas la carte principale.
 
 ### 7.7 Déploiement et estimation
 
@@ -448,7 +439,8 @@ Estimations indicatives à réviser après examen des fabriques de couches et co
 | `hidden` | Les couches cachées n'ont pas de déclencheur |
 | `globalConstraint.bbox`, `globalConstraint.crs` | Emprise dans le CRS indiqué, ou en EPSG:4326 par défaut, convertie en degrés (PRV-FUN-030 à 034) |
 | `globalConstraint.minScaleDenominator`, `maxScaleDenominator` | Plage d'échelles |
-| `serviceParams.id` | Type de service (WMTS, WMS, TMS) ; la fabrique de couche en dépend |
+| `serviceParams.id`, `serviceParams.serverUrl`, `serviceParams.version` | Identifiant du service, URL et version, utilisés pour construire la couche si `Gp.Config` n'est pas chargée |
+| `formats`, `styles`, `defaultProjection`, `wmtsOptions` | Paramètres complémentaires de construction de la couche, selon le service ; requis par la fabrique lorsqu'applicables |
 | `thumbnail` | Donnée de vignette existante ; lecture seule pour cette fonctionnalité, aucun traitement spécifique |
 
 ### 8.2 Extension de `edito.json` (optionnelle)
@@ -497,9 +489,9 @@ Aucune erreur d'aperçu NE DOIT empêcher d'ajouter la couche ni perturber la ca
 
 | Id | Exigence |
 |---|---|
-| PRV-OBS-001 | L'extension DOIT émettre des événements structurés `open`, `ready`, `error` et `add` via son callback public. L'hôte PEUT les transmettre à Matomo ou à un autre outil. |
-| PRV-OBS-002 | Verbes : `open` (aperçu ouvert), `ready` (rendu terminé), `error` (échec), `add` (couche ajoutée dans les 10 s suivant un aperçu). Déclencheurs : `pointer`, `focus`, `inline`. |
-| PRV-OBS-003 | Les événements `ready` et `error` DOIVENT porter la durée en millisecondes comme valeur. |
+| PRV-OBS-001 | `CatalogPreview` DOIT émettre des événements structurés `open`, `ready`, `error` et `add` via son callback public `onEvent`. L'hôte PEUT les transmettre à Matomo ou à un autre outil. |
+| PRV-OBS-002 | Verbes : `open` (affichage de l'aperçu), `ready` (rendu terminé), `error` (échec), `add` (couche prévisualisée ajoutée au Catalogue dans les 10 s suivant l'ouverture). `add` DOIT correspondre à la même couche que l'aperçu actif. Les événements portent le déclencheur `pointer`, `focus` ou `inline`. |
+| PRV-OBS-003 | Les événements `ready` et `error` DOIVENT porter la durée de rendu/échec en millisecondes dans `value`. L'événement `add` DOIT porter dans `value` la durée en millisecondes entre l'événement `open` de l'aperçu correspondant et l'ajout de la couche. |
 | PRV-OBS-004 | Aucune donnée personnelle NE DOIT être transmise (PRV-SEC-004). |
 
 Ce contrat est indépendant de l'outil de mesure choisi par l'hôte. Les indicateurs recommandés sont le taux `add` / `open` par déclencheur, la part d'erreurs et la durée au 75e centile.
@@ -516,7 +508,9 @@ Méthodes : **T** test automatisé, **D** démonstration, **I** inspection, **A*
 | PRV-DES-010, 011 ; PRV-FUN-050, 051 | T | `test/machine-lru.test.ts` (existant, 7 tests) |
 | PRV-PERF-021 | T | Test du cache LRU (existant) |
 | PRV-DES-023 | T | Test d'aller-retour résolution/échelle (existant) |
-| PRV-FUN-010, 011, 012, 013, 014, 034, 042, 050, 051, 052 ; PRV-PERF-030 (erreur au délai) ; PRV-OBS-002 (`add`) | T | `test/useLayerPreview.test.ts` (nouveau, 11 tests, minuteries simulées) |
+| PRV-FUN-010, 011, 012, 013, 014, 034, 042, 050, 051, 052 ; PRV-PERF-030 (erreur au délai) | T | Tests ciblés `test/unit/LayerPreviewFallback.test.mjs` et `test/unit/PreviewDom.test.mjs` |
+| PRV-FUN-026 | T | `test/unit/CatalogPreviewConfig.test.mjs` : configuration construite depuis le catalogue lorsque `Gp.Config` est absente |
+| PRV-OBS-001 à 003 (`add`) | T | `test/unit/LayerPreviewAdd.test.mjs` et vérification du relais Catalogue dans `test/unit/CatalogPreviewCollapse.test.mjs` |
 | PRV-PERF-001 | T | À écrire : bout en bout avec comptage des requêtes |
 | PRV-ACC-001 à 004 | T, D | À écrire : bout en bout clavier ; axe-core ; essai avec lecteur d'écran |
 | PRV-FUN-012, 040 à 043 | T | À écrire : bout en bout en émulation tactile |
@@ -524,7 +518,7 @@ Méthodes : **T** test automatisé, **D** démonstration, **I** inspection, **A*
 | PRV-PERF-012 | A | Analyse du bundle |
 | PRV-SEC-001 à 003 | I | Revue de code et de la politique de sécurité du contenu |
 | PRV-UI-010 à 041 | I, D | Comparaison aux maquettes MAQ-01 et MAQ-02 |
-| PRV-OBS-001 à 004 | T | À écrire : test des événements structurés émis par l'extension |
+| PRV-OBS-004 | I | Revue de l'absence de données personnelles dans les événements |
 
 Les tests de logique pure et d'intégration navigateur sont à réaliser dans le dépôt des extensions OpenLayers. Les tests d'intégration de l'interface et des déclencheurs relèvent du widget hôte.
 

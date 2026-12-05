@@ -16,22 +16,22 @@ function createDocument () {
     };
 }
 
-test("le bouton réessayer est réservé aux erreurs en mode intégré", () => {
+test("le bouton réessayer apparaît en cas d'erreur et se masque dans les autres états", () => {
     const preview = createPreviewDom(createDocument());
     const retry = preview.root.children[4];
 
-    preview.setError({ withRetry : true });
+    preview.setError();
     assert.equal(retry.hidden, false);
 
     preview.setReady({ label : "Prêt", note : "", ariaLabel : "Prêt" });
     assert.equal(retry.hidden, true);
 
-    preview.setError({ withRetry : true });
+    preview.setError();
     preview.setLoading();
     assert.equal(retry.hidden, true);
 
-    preview.setError({ withRetry : false });
-    assert.equal(retry.hidden, true);
+    preview.setError();
+    assert.equal(retry.hidden, false);
 });
 
 test("les états remplacent les messages précédents", () => {
@@ -39,7 +39,7 @@ test("les états remplacent les messages précédents", () => {
     const status = preview.root.children[2];
     const note = preview.root.children[3];
 
-    preview.setError({ withRetry : true });
+    preview.setError();
     assert.equal(status.textContent, LABELS.error);
     assert.equal(note.textContent, LABELS.errorNote);
 
