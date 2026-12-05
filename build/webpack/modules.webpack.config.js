@@ -62,6 +62,7 @@ module.exports = (env, argv) => {
             "GpfExtOlGeoportalOverviewMap" : path.join(rootdir, "src", "packages", "Controls/OverviewMap", "GeoportalOverviewMap.js"),
             "GpfExtOlLegends" : path.join(rootdir, "src", "packages", "Controls/Legends", "Legends.js"),
             "GpfExtOlCatalog" : path.join(rootdir, "src", "packages", "Controls/Catalog", "Catalog.js"),
+            "GpfExtOlCatalogPreview" : path.join(rootdir, "src", "packages", "Controls/CatalogPreview", "CatalogPreview.js"),
             "GpfExtOlTerritories" : path.join(rootdir, "src", "packages", "Controls/Territories", "Territories.js"),
             "GpfExtOlControlList" : path.join(rootdir, "src", "packages", "Controls/ControlList", "ControlList.js"),
             "GpfExtOlContextMenu" : path.join(rootdir, "src", "packages", "Controls/ContextMenu", "ContextMenu.js"),
