@@ -8,8 +8,8 @@
  * @copyright copyright (c) IGN 
  * @license AGPL-3.0
  * @author IGN
- * @version 1.0.0-beta.17
- * @date 03/12/2026
+ * @version 1.0.0-beta.17-672
+ * @date 07/12/2026
  *
  */
 /*!
