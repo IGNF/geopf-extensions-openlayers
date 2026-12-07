@@ -15,6 +15,8 @@ __DATE__
 
 * ✨ [Added]
 
+  - Tests : ajout des tests de rendu (#665)
+
 * 🔨 [Changed]
 
 * 🔥 [Deprecated]
