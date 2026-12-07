@@ -22,6 +22,8 @@ __DATE__
 * 🔥 [Removed]
 
 * 🐛 [Fixed]
+
+  - WMTS : corrige la construction des urls des GetFeatureInfo (#672)
   
 * 🔒 [Security]
 
