@@ -27,6 +27,8 @@ __DATE__
 
   - WMTS : corrige la construction des urls des GetFeatureInfo (#672)
   
+  - Catalog (mode Classic) : recherche par catégorie et fiches « En savoir plus » masquées tant qu'elles ne sont pas demandées, barres de recherche alignées, cases à cocher visibles et focalisables, mise en page des couches et des regroupements, vignette par défaut pour les couches sans vignette ou dont la vignette ne se charge pas, onglets passant à la ligne (#631)
+
 * 🔒 [Security]
 
 
