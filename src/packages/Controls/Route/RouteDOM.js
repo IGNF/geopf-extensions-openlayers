@@ -402,7 +402,11 @@ var RouteDOM = {
         divMode.appendChild(select);
         container.appendChild(divMode);
 
-        var divNew = document.createElement("div");
+        // en Classic, un bouton natif rend la commande utilisable au clavier
+        var divNew = document.createElement(checkDsfr() ? "div" : "button");
+        if (divNew.tagName === "BUTTON") {
+            divNew.type = "button";
+        }
         divNew.id = this._addUID("GProuteResultsNew");
         divNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary";
         divNew.title = "Modifier le calcul";
@@ -1275,14 +1279,12 @@ var RouteDOM = {
 
         var buttonReset = document.createElement("button");
         buttonReset.id = this._addUID("GProuteReset");
-        buttonReset.title = "Réinitialiser les paramètres";
+        // bouton d'action : ni soumission du formulaire, ni état pressé
+        buttonReset.type = "button";
         buttonReset.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary";
         buttonReset.title = "Réinitialiser les paramètres";
         buttonReset.setAttribute("tabindex", "0");
-        buttonReset.setAttribute("aria-pressed", false);
         buttonReset.addEventListener("click", function (e) {
-            var status = (e.target.ariaPressed === "true");
-            e.target.setAttribute("aria-pressed", !status);
             self.onRouteResetClick(e);
         });
 
