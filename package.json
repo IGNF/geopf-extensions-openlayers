@@ -57,7 +57,7 @@
     "doctoc": "^2.5.0",
     "dompurify": "^3.4.5",
     "eventbusjs": "0.2.0",
-    "geoportal-access-lib": "4.0.0",
+    "geoportal-access-lib": "4.0.1",
     "lit": "^3.2.1",
     "loglevel": "^1.9.1",
     "marked": "^16.2.1",
