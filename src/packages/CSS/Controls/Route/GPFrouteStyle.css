@@ -154,7 +154,6 @@ select[id^=GProuteComputationSelect] {
   top: unset;
   right: 0;
   transition: all 0.3s ease-out 0s;
-  transform: translateY(-100%);
 }
 
 fieldset.GProuteExclusionsOptions > legend {
@@ -250,7 +249,9 @@ select[id^=GProuteResultsComputationSelect] {
   width: 100px;
 }
 
-div[id^=GProuteResultsNew] {
+/* « Modifier le calcul » : bouton natif en Classic (div en DSFR) */
+[id^=GProuteResultsNew] {
+  padding: 0;
   width: 28px;
   height: 28px;
   border-radius: 3px;
@@ -261,6 +262,10 @@ div[id^=GProuteResultsNew] {
   background-color: #366291;
   background-image: url("img/GProuteOptions.png");
   position: initial;
+}
+
+[id^=GProuteResultsNew]:hover {
+  opacity: 1;
 }
 
 .GPfakeBorder {
@@ -293,6 +298,13 @@ input[id^=GProuteResultsShowDetails]:checked + label + label {
 input[id^=GProuteResultsShowDetails]:checked + label,
 input[id^=GProuteResultsShowDetails] + label + label {
   display: none;
+}
+
+/* focus clavier sur « Masquer le détail » : la règle commune de GPFgeneralWidget.css ne vise
+   que le premier libellé, masqué une fois le détail affiché */
+.gpf-widget input[id^=GProuteResultsShowDetails]:focus-visible + label + label {
+  outline: 2px solid #366291;
+  outline-offset: 2px;
 }
 
 div:has(input[id^=GProuteResultsShowDetails]) + div[id^=GProuteResultsDetails] {
