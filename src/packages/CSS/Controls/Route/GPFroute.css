@@ -91,10 +91,6 @@ div[id^=GProuteStageAdd] {
   background-position: -56px 0;
 }
 
-[class*="GPlocationPoint"] {
-  position: relative;
-}
-
 /* Mode choice */
 
 div[id^=GProuteModeChoice] {
