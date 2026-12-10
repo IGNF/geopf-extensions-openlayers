@@ -23,7 +23,7 @@
 {{/content}}
 
 {{#content "body"}}
-            <h2>Ajout du gestionnaire de catalogue avec options sur les categories avec sections</h2>
+            <h2>Catalogue : fonds de carte par thématique et catégories avec sections</h2>
             <!-- map -->
             <div id="map">
             </div>
@@ -66,7 +66,17 @@
                                 filter : {
                                     field : "base",
                                     value : "true"
-                                }
+                                },
+                                items : [
+                                    {
+                                        title : "Par thématique",
+                                        section : true,
+                                        filter : {
+                                            field : "thematic",
+                                            value : "*"
+                                        }
+                                    }
+                                ]
                             },
                             {
                                 title : "Données",

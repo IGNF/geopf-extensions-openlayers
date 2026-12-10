@@ -365,13 +365,16 @@ var CatalogDOM = {
                 }
                 strTabContents += `<div class="tabcontent ${hidden}" data-category="${id}" role="tabpanel-section" id="tabcontent-${subcategory.id}"></div>`;
             }
-            return `
+            var radios = subcategories.length > 1 ? `
             <!-- boutons radio des sous categories -->
             <fieldset class="fr-fieldset" id="radio-inline_${id}" aria-labelledby="radio-inline-legend_${id}" style="margin:unset;">
                 <legend id="radio-inline-legend_${id}" class="fr-fieldset__legend--regular fr-fieldset__legend fr-sr-only">Sous catégories</legend>
                 ${strSubCategoriesRadios}
                 <div class="fr-messages-group" id="radio-inline-messages" aria-live="assertive"></div>
             </fieldset>
+            ` : "";
+            return `
+            ${radios}
             <!-- panneaux des sous categories -->
             ${strTabContents}
             `;

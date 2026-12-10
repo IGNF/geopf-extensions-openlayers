@@ -562,9 +562,10 @@ class Catalog extends Control {
      * 
      * @param {*} category - Category object containing the filter.
      * @param {*} layers - Object containing all layers.
+     * @param {Object|null} [parentFilter] - Filter inherited from the parent category.
      * @return {Array} - Filtered layers categorized by the provided category.
      */
-    getLayersByCategory (category, layers) {
+    getLayersByCategory (category, layers, parentFilter) {
         // INFO
         // comment gerer les listes de layers filtrées pour chaque categorie ?
         // on doit les stocker si l'on souhaite faire des requêtes
@@ -579,18 +580,22 @@ class Catalog extends Control {
     
         // gestion du filtre des couches
         // le tri se fait avant le filtre si demandé 
-        var filter = category.filter;
-        if (filter) {
+        var filters = [parentFilter, category.filter].filter(Boolean);
+        if (filters.length) {
             var layersSelected = [];
             for (let i = 0; i < layersCategorised.length; i++) {
                 const layer = layersCategorised[i];
-                if (layer[filter.field]) { // FIXME impl. clef multiple : property.property !
-                    var condition = Array.isArray(filter.value) ? filter.value.includes(layer[filter.field].toString()) : (filter.value === "*" || layer[filter.field].toString() === filter.value);
-                    if (condition) {
-                        layersSelected.push(layer);
-                        // on ajoute l'appartenance de la couche à une categorie
-                        this.layersList[layer.key].categories.push(category.id);
+                var condition = filters.every((filter) => {
+                    if (!layer[filter.field]) {
+                        return false;
                     }
+                    var value = layer[filter.field].toString();
+                    return Array.isArray(filter.value) ? filter.value.includes(value) : (filter.value === "*" || value === filter.value);
+                });
+                if (condition) {
+                    layersSelected.push(layer);
+                    // on ajoute l'appartenance de la couche à une categorie
+                    this.layersList[layer.key].categories.push(category.id);
                 }
             }
             // on remplace la liste
@@ -875,7 +880,7 @@ class Catalog extends Control {
                         title : i.title,
                         id : i.id || this.generateID(i.title),
                         producer : i.hasOwnProperty("producer") ? i.producer : true,
-                        default : i.hasOwnProperty("default") ? i.default : false,
+                        default : cat.items.length === 1 || (i.hasOwnProperty("default") ? i.default : false),
                         order : i.hasOwnProperty("order") ? i.order : false,
                         featured : i.hasOwnProperty("featured") ? i.featured : false,
                         section : i.hasOwnProperty("section") ? i.section : false,
@@ -917,7 +922,8 @@ class Catalog extends Control {
                 index = 0;
                 this.categories[index].default = true;
             }
-            return this.categories[index].id;
+            const category = this.categories[index];
+            return category.items && category.items.length === 1 ? category.items[0].id : category.id;
         })();
 
         /**
@@ -1299,6 +1305,7 @@ class Catalog extends Control {
         // et on va créer le contenu de chaque catégorie / sous-catégorie
         // dans le DOM, dans l'ordre des catégories / sous-catégories
         var categories = [];
+        var parentFilters = [];
         this.categories.forEach((category) => {
             if (category.items) {
                 for (let i = 0; i < category.items.length; i++) {
@@ -1330,9 +1337,11 @@ class Catalog extends Control {
                     }
                     element.subcategory = true; // new property !
                     categories.push(element);
+                    parentFilters.push(category.filter);
                 }
             } else {
                 categories.push(category);
+                parentFilters.push(null);
             }
         });
         // Crée uniquement le contenu de la catégorie active
@@ -1354,7 +1363,7 @@ class Catalog extends Control {
                 // on affiche le contenu de la catégorie active
                 // et on charge les autres au fur et à mesure
             }
-            var layersCategorised = this.getLayersByCategory(categories[i], data.layers);
+            var layersCategorised = this.getLayersByCategory(categories[i], data.layers, parentFilters[i]);
             // INFO
             // Avec ou sans données directement dans le DOM si 
             // - en mode cluster, on attend la création du cluster pour ajouter des données
@@ -1384,7 +1393,7 @@ class Catalog extends Control {
                                     return acc;
                                 }, {});
                                 this._updateListenersLayersDOM(content, categories[i].id);
-                            } else {
+                            } else if (data.blocks.length) {
                                 this.clusterizeRef[categories[i].id] = new Clusterize({
                                     scrollId : content.parentElement.id,
                                     contentId : data.blocks[0].domid,
@@ -1406,7 +1415,7 @@ class Catalog extends Control {
                                     acc[item.domid] = item.fragment;
                                     return acc;
                                 }, {});
-                            } else {
+                            } else if (data.blocks.length) {
                                 this.dataOnDemand[categories[i].id] = data.blocks[0].fragment;
                                 if (categories[i].default) {
                                     // fonction de clonage d'un DocumentFragment
@@ -2201,10 +2210,14 @@ class Catalog extends Control {
                 prevcontainer.innerHTML = "";
             }
         }
+        // Une sous-catégorie unique est directement active dans son onglet.
+        var selectedCategory = this.categories.find(cat => cat.id == categoryId); // non strict !
+        var contentCategoryId = selectedCategory && selectedCategory.items && selectedCategory.items.length === 1
+            ? selectedCategory.items[0].id : categoryId;
         // sauvegarde de la categorie courrante
-        this.categoryId = categoryId;
+        this.categoryId = contentCategoryId;
 
-        var category = categories.find(cat => cat.id == categoryId); // non strict !
+        var category = categories.find(cat => cat.id == contentCategoryId); // non strict !
 
         // fonction de clonage d'un DocumentFragment
         const cloneFragment = (fragment) => {
@@ -2216,7 +2229,7 @@ class Catalog extends Control {
         };
 
         var selected = (e.target.ariaSelected === "true");
-        var container = document.getElementById(`checkboxes-${categoryId}`);
+        var container = document.getElementById(`checkboxes-${contentCategoryId}`);
 
         // par defaut, sans optimisation, le contenu est déjà dans le DOM...
         if (container && container.children.length === 0) {
