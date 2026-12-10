@@ -41,6 +41,10 @@
     right: 0;
 }
 
+.catalog-container-tabs .GPcatalogSectionNonCollapsible > .fr-collapse--expanded {
+    padding-top: 0;
+}
+
 .informations-more {
     display: flex;
     flex-direction: column;

@@ -93,6 +93,7 @@ Scénarios avec saisie sur la carte :
 | Isocurve | point d'origine, durée de 30 min puis calcul ; retour au formulaire, distance de 3 km puis calcul |
 | Route | départ et arrivée pointés sur la carte puis calcul |
 | Catalog | onglet Données, puis sous-catégories Thème / Producteur / Autres |
+| Catalog (fonds de carte par thématique) | filtre parent `base`, sous-catégorie unique et ouverture d'une section |
 
 ## Couches
 

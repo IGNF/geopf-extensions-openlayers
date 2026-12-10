@@ -187,6 +187,7 @@ Le **filtre sur les catégories** dans le widget Catalog permet d’afficher uni
 
 - Le filtre peut porter sur n’importe quel champ des couches (ex : `service`, `thematic`, `producer`, etc.).
 - La valeur peut être une chaîne (`"WMTS"`), un tableau (`["Hydrologie", "Agriculture"]`), ou `"*"` pour tout afficher.
+- Lorsqu'une catégorie contient des sous-catégories, son filtre s'applique aussi à chacune d'elles : une couche doit satisfaire à la fois le filtre parent et celui de la sous-catégorie.
 
 ```js
 var catalog = new ol.control.Catalog({
@@ -243,11 +244,13 @@ Elles apparaissent généralement sous forme de boutons radio ou de sections dan
   - `id` : identifiant unique.
   - `default` : indique si elle est sélectionnée par défaut.
   - `section` : si `true`, la sous-catégorie est divisée en sections thématiques.
+  - `sectionsCollapsible` : si `false`, les sections restent ouvertes et ne peuvent pas être repliées (par défaut `true`).
   - `icon` et `iconJson` : pour afficher des icônes spécifiques aux sections.
   - `filter` : permet de filtrer les couches selon un critère (ex : thématique, producteur…).
 
 - Les sous-catégories permettent de structurer et de filtrer l’affichage des couches dans le catalogue.
 - Elles facilitent la navigation et la recherche par regroupement thématique ou fonctionnel.
+- Avec une seule sous-catégorie, son contenu est affiché directement, sans bouton radio, même si `default` n'est pas renseigné. Avec plusieurs sous-catégories, les boutons radio restent affichés.
 
 ```js
 var catalog = new ol.control.Catalog({
@@ -295,10 +298,44 @@ var catalog = new ol.control.Catalog({
 Les **sections** dans le widget Catalog sont des regroupements dynamiques à l’intérieur d’une sous-catégorie, souvent utilisés pour organiser les couches par **thème** (ex : "Hydrologie", "Agriculture", "Transports").
 
 - Une sous-catégorie avec `section: true` et un `filter` sur un champ (ex : `thematic`) va créer automatiquement une section pour chaque valeur trouvée dans ce champ parmi les couches.
+- Les sections sont fermées par défaut. Avec `sectionsOpen: true` sur la sous-catégorie, elles sont toutes ouvertes initialement et peuvent ensuite être ouvertes ou fermées indépendamment.
+- Avec `sectionsCollapsible: false`, les sections sont toujours ouvertes, même si `sectionsOpen` vaut `false`, et leurs titres ne sont plus des boutons.
+- Pour une sous-catégorie avec `sectionsOpen: true`, le mode `clusterize` n'est pas appliqué : toutes ses couches sont rendues directement. Le mode `on-demand` reste disponible.
+- Cette même limite de `clusterize` s'applique aux sections non repliables.
 - Chaque section affiche les couches correspondant à ce thème.
 - On peut associer une icône à chaque section via la propriété `iconJson`.
 - Les sections facilitent la navigation dans le catalogue en regroupant visuellement les couches par thème ou autre critère.
 - Elles permettent d’afficher des icônes et des titres pour chaque groupe, rendant l’interface plus claire et intuitive.
+- Si une couche possède plusieurs thématiques, elle est regroupée selon la première.
+
+Pour laisser les sections toujours visibles :
+
+```js
+{
+    title: "Par thématique",
+    section: true,
+    sectionsCollapsible: false,
+    filter: { field: "thematic", value: "*" }
+}
+```
+
+Par exemple, pour afficher dans un onglet les seuls fonds de carte regroupés par thématique :
+
+```js
+categories: [{
+    title: "Fonds de carte",
+    id: "base",
+    filter: { field: "base", value: "true" },
+    items: [{
+        title: "Par thématique",
+        section: true,
+        sectionsOpen: true,
+        filter: { field: "thematic", value: "*" }
+    }]
+}]
+```
+
+Le filtre parent conserve les couches dont `base` vaut `true` ; le filtre de la sous-catégorie les regroupe par thématique. La sous-catégorie unique est directement visible, sans bouton radio.
 
 ```js
 var catalog = new ol.control.Catalog({

@@ -156,6 +156,36 @@ export default [
         ]
     }),
     panelWidget({
+        id : "catalog-base-thematic",
+        label : "Catalogue (fonds de carte par thématique)",
+        control : "Catalog",
+        options : {
+            configuration : { urls : [CATALOG_CONFIG_URL] },
+            categories : [
+                {
+                    title : "Fonds de carte",
+                    id : "base",
+                    filter : { field : "base", value : "true" },
+                    items : [{
+                        title : "Par thématique",
+                        id : "base-thematic",
+                        section : true,
+                        filter : { field : "thematic", value : "*" }
+                    }]
+                },
+                { title : "Données", id : "data" }
+            ]
+        },
+        position : "top-left",
+        aloneAnchor : "20%",
+        aloneSize : { width : 720, height : 620 },
+        mapSize : { width : 720, height : 620 },
+        steps : [
+            { name : "open", run : ({ stage }) => openPanel(stage) },
+            { name : "section", run : ({ stage }) => stage.locator("#tabcontent-base-thematic .GPcatalogButtonSection").first().click() }
+        ]
+    }),
+    panelWidget({
         id : "drawing",
         label : "Dessin",
         // le panneau s'ouvre à gauche du bouton
