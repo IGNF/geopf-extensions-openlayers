@@ -195,21 +195,6 @@ select[id^=GPisochronDirectionSelect] {
   transition: all 0.5s ease-out 0s;
 }
 
-/* bouton des exclusions dans le flux, à droite : GPFisochron.css le place en absolu,
-   remonté d'une ligne, par-dessus le champ des minutes ou de la distance */
-form[id^=GPisochronForm] > button.GPshowIsoExclusionsPicto {
-  position: relative;
-  margin: 10px 0 0 auto;
-  transform: none;
-}
-
-/* dépliées : le bouton (28px) est centré sur la ligne de la légende « Passages autorisés »
-   (16px + 8px de marge), sans empiéter sur les cases */
-form[id^=GPisochronForm] > button.GPshowIsoExclusionsPicto[aria-pressed="true"] {
-  margin-bottom: -22px;
-  transform: rotateX(180deg);
-}
-
 fieldset.GPisoExclusionsOptions > legend {
   width: 100%;
   padding: 0;

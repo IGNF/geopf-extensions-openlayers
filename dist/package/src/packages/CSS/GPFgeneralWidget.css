@@ -637,6 +637,22 @@ input[type="checkbox"]:checked + .GPshowMoreOptions {
   /* bottom: 90px; */
 }
 
+/* bouton qui replie le fieldset suivant d'un formulaire (passages autorisés de l'isochrone et
+   de l'itinéraire) : dans le flux, à droite, et non en absolu par-dessus le champ précédent
+   comme le placent GPFisochron.css et GPFroute.css */
+.gpf-widget form > button.GPshowMoreOptions {
+  position: relative;
+  margin: 10px 0 0 auto;
+  transform: none;
+}
+
+/* déplié : le bouton (28px) est centré sur la ligne de la légende du fieldset
+   (16px + 8px de marge), sans empiéter sur son contenu */
+.gpf-widget form > button.GPshowMoreOptions[aria-pressed="true"] {
+  margin-bottom: -22px;
+  transform: rotateX(180deg);
+}
+
 /**********************/
 /* Feature info popup */
 /**********************/
