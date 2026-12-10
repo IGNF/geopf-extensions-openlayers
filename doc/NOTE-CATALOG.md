@@ -187,6 +187,7 @@ Le **filtre sur les catégories** dans le widget Catalog permet d’afficher uni
 
 - Le filtre peut porter sur n’importe quel champ des couches (ex : `service`, `thematic`, `producer`, etc.).
 - La valeur peut être une chaîne (`"WMTS"`), un tableau (`["Hydrologie", "Agriculture"]`), ou `"*"` pour tout afficher.
+- Lorsqu'une catégorie contient des sous-catégories, son filtre s'applique aussi à chacune d'elles : une couche doit satisfaire à la fois le filtre parent et celui de la sous-catégorie.
 
 ```js
 var catalog = new ol.control.Catalog({
@@ -248,6 +249,7 @@ Elles apparaissent généralement sous forme de boutons radio ou de sections dan
 
 - Les sous-catégories permettent de structurer et de filtrer l’affichage des couches dans le catalogue.
 - Elles facilitent la navigation et la recherche par regroupement thématique ou fonctionnel.
+- Avec une seule sous-catégorie, son contenu est affiché directement, sans bouton radio, même si `default` n'est pas renseigné. Avec plusieurs sous-catégories, les boutons radio restent affichés.
 
 ```js
 var catalog = new ol.control.Catalog({
@@ -299,6 +301,24 @@ Les **sections** dans le widget Catalog sont des regroupements dynamiques à l�
 - On peut associer une icône à chaque section via la propriété `iconJson`.
 - Les sections facilitent la navigation dans le catalogue en regroupant visuellement les couches par thème ou autre critère.
 - Elles permettent d’afficher des icônes et des titres pour chaque groupe, rendant l’interface plus claire et intuitive.
+- Si une couche possède plusieurs thématiques, elle est regroupée selon la première.
+
+Par exemple, pour afficher dans un onglet les seuls fonds de carte regroupés par thématique :
+
+```js
+categories: [{
+    title: "Fonds de carte",
+    id: "base",
+    filter: { field: "base", value: "true" },
+    items: [{
+        title: "Par thématique",
+        section: true,
+        filter: { field: "thematic", value: "*" }
+    }]
+}]
+```
+
+Le filtre parent conserve les couches dont `base` vaut `true` ; le filtre de la sous-catégorie les regroupe par thématique. La sous-catégorie unique est directement visible, sans bouton radio.
 
 ```js
 var catalog = new ol.control.Catalog({
