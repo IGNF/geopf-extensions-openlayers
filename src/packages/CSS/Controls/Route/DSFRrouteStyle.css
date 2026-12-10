@@ -41,7 +41,7 @@ dialog[id^=GProutePanel-] {
 }
 
 /* Reset picto */
-button[id^=GProuteReset-], div[id^=GProuteResultsNew-] {
+button[id^=GProuteResultsNew-] {
   min-width: 2.5em;
 }
 

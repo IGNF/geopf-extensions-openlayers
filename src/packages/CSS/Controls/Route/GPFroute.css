@@ -167,7 +167,7 @@ div[id^=GProuteResults-] {
   margin-bottom: 10px;
 }
 
-div[id^=GProuteResultsNew]:hover {
+[id^=GProuteResultsNew]:hover {
   opacity: 1;
 }
 

@@ -32,6 +32,7 @@ import LocationSelector from "../LocationSelector/LocationSelector";
 import ButtonExport from "../Export/Export";
 import GeoJSONExtended from "../../Formats/GeoJSON";
 import checkDsfr from "../Utils/CheckDsfr";
+import { focusFirstField } from "../../Utils/Focus";
 
 // DOM
 import IsocurveDOM from "./IsocurveDOM";
@@ -471,8 +472,10 @@ class Isocurve extends Control {
         this._currentIsoResults = null;
         this.setLayer();
 
-        this._resultsIsoContainer.className = "GPelementHidden gpf-hidden";
-        this._formContainer.className = "gpf-panel__content fr-modal__content";
+        this._hideIsoError();
+        this._resultsIsoContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.remove("gpf-flex", "GPflex");
+        this._formContainer.classList.remove("GPelementHidden", "gpf-hidden", "GPisochronFormMini");
     }
 
     // ################################################################### //
@@ -973,6 +976,9 @@ class Isocurve extends Control {
             form.appendChild(this._createIsoPanelFormExclusionOptionsElement(this.options.exclusions));
         }
 
+        // messages d'erreur
+        form.appendChild(this._createIsoMessagesElement());
+
         // footer
         var footer = this._createIsoPanelFooterElement();
         form.appendChild(footer);
@@ -1098,8 +1104,10 @@ class Isocurve extends Control {
      */
     onIsoComputationSubmit () {
         // si on n'a pas de valeur récupérée pour notre point origine, on ne fait rien
+        this._hideIsoError();
         if (!this._originPoint || !this._originPoint.getCoordinate || !this._originPoint.getCoordinate()) {
             logger.log("[Isocurve] Missing position parameter to submit isocurve request");
+            this._showIsoError("Veuillez indiquer un point de " + (this._currentDirection.toLowerCase() === "arrival" ? "arrivée." : "départ."));
             return;
         }
 
@@ -1139,6 +1147,9 @@ class Isocurve extends Control {
         // si on n'a pas de valeur de calcul renseignée, on ne lance pas la requête.
         if (!time && !distance) {
             logger.log("[Isocurve] Missing time or distance parameter to submit isocurve request");
+            this._showIsoError(this._currentComputation.toLowerCase() === "time"
+                ? "Veuillez indiquer une durée supérieure à zéro."
+                : "Veuillez indiquer une distance supérieure à zéro.");
             return;
         }
 
@@ -1186,6 +1197,7 @@ class Isocurve extends Control {
                 // FIXME mise à jour du controle mais le service ne repond pas en 200 !?
                 context._hideWaitingContainer();
                 logger.log(error.message);
+                context._showIsoError("Le calcul de l’isochrone a échoué. Veuillez réessayer.");
                 if (bOnFailure) {
                     options.onFailure.call(context, error);
                 }
@@ -1429,9 +1441,73 @@ class Isocurve extends Control {
         this._currentIsoInformations = results;
 
         // mise à jour du controle !
-        this._formContainer.className = "GPelementHidden gpf-hidden gpf-panel__content fr-modal__content";
         this._hideWaitingContainer();
-        this._resultsIsoContainer.className = "gpf-flex GPflex";
+        this._showIsoResults();
+    }
+
+    /**
+     * Display the results panel instead of the form,
+     * and move the focus to the "Modifier le calcul" button
+     * (the focused element of the form is hidden).
+     *
+     * @private
+     */
+    _showIsoResults () {
+        var hadFocus = this._formContainer.contains(document.activeElement);
+        this._formContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.remove("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.add("gpf-flex", "GPflex");
+        if (hadFocus) {
+            var buttonNew = document.getElementById(this._addUID("GPisoResultsNew"));
+            if (buttonNew) {
+                buttonNew.focus();
+            }
+        }
+    }
+
+    /**
+     * Display the form instead of the results panel,
+     * and move the focus to the first field of the form.
+     *
+     * @private
+     */
+    _showIsoForm () {
+        var hadFocus = this._resultsIsoContainer.contains(document.activeElement);
+        this._resultsIsoContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.remove("gpf-flex", "GPflex");
+        this._formContainer.classList.remove("GPelementHidden", "gpf-hidden");
+        if (hadFocus) {
+            focusFirstField(this._formContainer);
+        }
+    }
+
+    /**
+     * Display an error message in the form
+     *
+     * @param {String} message - message to display
+     * @private
+     */
+    _showIsoError (message) {
+        var element = document.getElementById(this._addUID("GPisochronMessage"));
+        if (!element) {
+            return;
+        }
+        element.textContent = message;
+        element.classList.remove("GPelementHidden", "gpf-hidden");
+    }
+
+    /**
+     * Hide the error message of the form
+     *
+     * @private
+     */
+    _hideIsoError () {
+        var element = document.getElementById(this._addUID("GPisochronMessage"));
+        if (!element) {
+            return;
+        }
+        element.textContent = "";
+        element.classList.add("GPelementHidden", "gpf-hidden");
     }
 
     /**
@@ -1575,14 +1651,17 @@ class Isocurve extends Control {
     // ################################################################### //
 
     /**
-     * this method is called by this.onShowIsoPanelClick()
-     * and it clears all elements (reinit).
+     * this method is called by this.onIsoResetClick() (Classic reset button)
+     * and by this.compute(), and it clears all elements (reinit).
+     * The panel is not cleared when it is closed : the user finds back
+     * the form (or the results) when opening it again.
      *
      * @private
      */
     _clear () {
         // clear inputs
         this._clearIsoInputs();
+        this._hideIsoError();
 
         // clear origin point (and marker)
         this._originPoint.clear();
