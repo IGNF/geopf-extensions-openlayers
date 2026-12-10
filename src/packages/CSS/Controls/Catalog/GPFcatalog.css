@@ -38,6 +38,14 @@ form[id^=GPcatalogForm] {
     display: flex;
 }
 
+.GPcatalogSectionHeading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+}
+
 .catalog-layer-title-producer {
     width: 100%;
 }
