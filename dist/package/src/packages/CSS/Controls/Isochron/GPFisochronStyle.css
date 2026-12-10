@@ -35,6 +35,12 @@ form[id^=GPisochronForm] {
   padding: 15px;
 }
 
+/* LocationSelector intégré : dans le flux du formulaire, et non en absolu comme tout .GPwidget
+   (Classic seulement ; en bundle, la règle [class*="GPlocationPoint"] de GPFroute.css le masquait) */
+form[id^=GPisochronForm] > [class*="GPlocationPoint"] {
+  position: relative;
+}
+
 fieldset[id^=GPisochronChoice-] {
   display: flex;
   flex-wrap: wrap;
@@ -135,7 +141,8 @@ fieldset[id^=GPisochronTransportChoice] {
   justify-content: center;
 }
 
-fieldset[id^=GPisochronValueChron]:not(.GPelementHidden):not(.gpf-hidden) {
+/* hors mode pointage : .GPisochronFormMini (GPFisochron.css) doit pouvoir masquer ce bloc */
+form:not(.GPisochronFormMini) > fieldset[id^=GPisochronValueChron]:not(.GPelementHidden):not(.gpf-hidden) {
   display: flex;
   flex-wrap: wrap;
   column-gap: 1em;
@@ -186,6 +193,21 @@ select[id^=GPisochronDirectionSelect] {
   top: unset;
   right: 0;
   transition: all 0.5s ease-out 0s;
+}
+
+/* bouton des exclusions dans le flux, à droite : GPFisochron.css le place en absolu,
+   remonté d'une ligne, par-dessus le champ des minutes ou de la distance */
+form[id^=GPisochronForm] > button.GPshowIsoExclusionsPicto {
+  position: relative;
+  margin: 10px 0 0 auto;
+  transform: none;
+}
+
+/* dépliées : le bouton (28px) est centré sur la ligne de la légende « Passages autorisés »
+   (16px + 8px de marge), sans empiéter sur les cases */
+form[id^=GPisochronForm] > button.GPshowIsoExclusionsPicto[aria-pressed="true"] {
+  margin-bottom: -22px;
+  transform: rotateX(180deg);
 }
 
 fieldset.GPisoExclusionsOptions > legend {
@@ -239,7 +261,9 @@ input[id^=GPisochronSubmit-] {
   padding: 0 10px;
 }
 
-div[id^=GPisoResultsNew] {
+/* « Modifier le calcul » : bouton natif en Classic (div en DSFR) */
+[id^=GPisoResultsNew] {
+  padding: 0;
   width: 28px;
   height: 28px;
   border-radius: 3px;
@@ -250,6 +274,10 @@ div[id^=GPisoResultsNew] {
   background-color: #366291;
   background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABcAAAAcCAYAAACK7SRjAAAACXBIWXMAAA3XAAAN1wFCKJt4AAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAtJJREFUSIntlT9oW1cUxr9zrmz5hThOHBpROoUMnVqcZIvrtsZTaCCT3LWQRDHCAg/ehcZswq/VIKisoUstUkgTvAVbQ+0ObQzxVOjQIcJOAvXf2tLTe+fLEAUc/XGgJJRCzng593fO/b57zxWSeFeh74z8Hv6fwGPdFsvl8kAQBGeazWZQrVa3FxYWovYcEZG5ublB59wQgK10Or3fkdN+FX3fjzvnPnXOjZF8rqrVjY2NJ9ls1o6CC4XCaVX9TERGSP4aRdFqe4EOWTzP+0BVvxKRb1T1BoCriUTiQxGRVznz8/NDsVhsTERuArgB4GszOz85OemOlcXM4gDOADgL4DwAp6pRPp+/D+BpqVQaDMNwlORNAF8AcCJyOh6PDySTSRwL7+/vr9Xr9XsAzgGYAHAJgPM8D6VSaTGKok9I3gYw3jrNb2a20Gw2/0gmk69506H5K909zxs1s6lWgRMA1gGsArgAYLy1bw2Av7e392B2dvafdk5XOAAUi8U+VR2LomhaRCYAeACaABwAmtk6yXwYhnczmUyjG6PnPU+lUs1arbZM8lsAK63lEwBiJP8k+d3S0tKPvcDHwgEgm81SVf/12OwpSy6XiyUSic9FZBrAhIh4JEMRcQCM5GMA+SAIfurVfU9D+/r6RkXkNl4aelJE1kmukrygql+ShIg8MjNfVR+kUqmDdk6HLLlcbiAej19R1VsiMt7qeM3MiiTviIhP8qGIGICLqpo2s2u+7596I3x4ePgjktcBjAHwSK4BKDUajZ+npqZqQRCsqGqR5DLJiORlEUk65z6uVCruWLjneQ0AOyS3APwO4AcAizMzM88AIJPJ7IZh+IuZfQ+gCuBvADtmVq9UKq+xOl7o4eHhc1VddM7tknymqtXNzc0NHjEnnU5vFwqFKgCSHDGz1YODg7/ap2dXQ8vl8sD+/v6wiDTe6sh9m/H//ebew7vGCxIRa96xxVRNAAAAAElFTkSuQmCC');
   position: initial;
+}
+
+[id^=GPisoResultsNew]:hover {
+  opacity: 1;
 }
 
 /* Results Div */
