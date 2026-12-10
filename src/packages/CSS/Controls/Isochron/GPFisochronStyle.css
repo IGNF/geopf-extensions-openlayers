@@ -35,12 +35,6 @@ form[id^=GPisochronForm] {
   padding: 15px;
 }
 
-/* LocationSelector intégré : dans le flux du formulaire, et non en absolu comme tout .GPwidget
-   (Classic seulement ; en bundle, la règle [class*="GPlocationPoint"] de GPFroute.css le masquait) */
-form[id^=GPisochronForm] > [class*="GPlocationPoint"] {
-  position: relative;
-}
-
 fieldset[id^=GPisochronChoice-] {
   display: flex;
   flex-wrap: wrap;

@@ -91,10 +91,6 @@ div[id^=GProuteStageAdd] {
   background-position: -56px 0;
 }
 
-[class*="GPlocationPoint"] {
-  position: relative;
-}
-
 /* Mode choice */
 
 div[id^=GProuteModeChoice] {
@@ -167,7 +163,7 @@ div[id^=GProuteResults-] {
   margin-bottom: 10px;
 }
 
-div[id^=GProuteResultsNew]:hover {
+[id^=GProuteResultsNew]:hover {
   opacity: 1;
 }
 
