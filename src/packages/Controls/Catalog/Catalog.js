@@ -153,7 +153,8 @@ const matchesAnagramSequence = (query, word) => {
  * @property {boolean} [producer=true] - Affiche le producteur sous le titre des couches.
  * @property {boolean} [section] - Indique si la sous-catégorie utilise des sections.
  * @property {Array<string>} sections - Liste des sections (remplie ultérieurement).
- * @property {boolean} [collapsible] - **TODO** Indique si les sections sont repliables.
+ * @property {boolean} [sectionsOpen=false] - Affiche initialement toutes les sections ouvertes si elles sont repliables.
+ * @property {boolean} [sectionsCollapsible=true] - Si false, les sections sont toujours ouvertes et ne peuvent pas être repliées.
  * @property {boolean} [icon] - Indique que l'on souhaite un icone de type dsfr classe pour les sections de la sous-catégorie.
  * @property {Array<Object>} [iconJson] - Liste d'icones (json) pour les sections de la sous-catégorie.
  * @property {boolean} [default=false] - Indique si c'est la sous-catégorie par défaut.
@@ -884,6 +885,8 @@ class Catalog extends Control {
                         order : i.hasOwnProperty("order") ? i.order : false,
                         featured : i.hasOwnProperty("featured") ? i.featured : false,
                         section : i.hasOwnProperty("section") ? i.section : false,
+                        sectionsOpen : i.sectionsCollapsible === false || (i.hasOwnProperty("sectionsOpen") ? i.sectionsOpen : false),
+                        sectionsCollapsible : i.hasOwnProperty("sectionsCollapsible") ? i.sectionsCollapsible : true,
                         sections : [], // liste des valeurs des sections remplie ulterieurement !
                         subcategory : true, // new property !
                         icon : i.hasOwnProperty("icon") ? i.icon : false,
@@ -1369,7 +1372,9 @@ class Catalog extends Control {
             // - en mode cluster, on attend la création du cluster pour ajouter des données
             // - en mode on-demand, on attend la demande de chargement
             // - en mode none, on ajoute directement les données dans le DOM
-            var nodata = (categories[i].cluster && this.options.optimisation === "clusterize") || this.options.optimisation === "on-demand";
+            // Clusterize ne gère qu'une section déployée dans son conteneur de défilement.
+            const useCluster = categories[i].cluster && !(categories[i].section && categories[i].sectionsOpen);
+            const nodata = (useCluster && this.options.optimisation === "clusterize") || this.options.optimisation === "on-demand";
             this._createCatalogContentCategoryTabContent(categories[i], layersCategorised, nodata)
                 .then((data) => {
                     // Utilisation d'un DocumentFragment pour optimiser l'insertion DOM
@@ -1378,7 +1383,7 @@ class Catalog extends Control {
                         fragment.appendChild(data.dom);
                         content.appendChild(fragment);
                         console.log(`Content for category ${categories[i].title} created.`);
-                        if (categories[i].cluster && this.options.optimisation === "clusterize") {
+                        if (useCluster && this.options.optimisation === "clusterize") {
                             if (categories[i].section) {
                                 // INFO
                                 // on realise la clusterisation à la demande
@@ -1437,6 +1442,11 @@ class Catalog extends Control {
                             // pas d'optimisation, on ajoute directement les données dans le DOM
                             this._updateListenersLayersDOM(content, categories[i].id);
                             this.checkLayersOnMap();
+                        }
+                        if (categories[i].section && categories[i].sectionsOpen && nodata) {
+                            content.querySelectorAll(".fr-accordion > .fr-collapse").forEach((section) => {
+                                this._updateCatalogSectionContent(categories[i], section.id, true);
+                            });
                         }
                     }
                 });
@@ -2355,15 +2365,6 @@ class Catalog extends Control {
     onToggleCatalogSectionClick (e, categoryId, sectionId) {
         logger.trace(e);
 
-        // fonction de clonage d'un DocumentFragment
-        const cloneFragment = (fragment) => {
-            const clone = document.createDocumentFragment();
-            fragment.childNodes.forEach(node => {
-                clone.appendChild(node.cloneNode(true));
-            });
-            return clone;
-        };
-
         var categories = []; // remise à plat des catégories / sous-categories
         this.categories.forEach((category) => {
             if (category.items) {
@@ -2378,6 +2379,24 @@ class Catalog extends Control {
         var category = categories.find(cat => cat.id == categoryId); // non strict !
 
         var opened = (e.target.ariaExpanded === "true");
+        this._updateCatalogSectionContent(category, sectionId, opened);
+    }
+
+    /**
+     * Charge ou libère le contenu d'une section dans les modes optimisés.
+     * @param {SubCategories} category - Sous-catégorie de la section.
+     * @param {String} sectionId - Identifiant du contenu de la section.
+     * @param {Boolean} opened - État de la section.
+     * @private
+     */
+    _updateCatalogSectionContent (category, sectionId, opened) {
+        const cloneFragment = (fragment) => {
+            const clone = document.createDocumentFragment();
+            fragment.childNodes.forEach(node => {
+                clone.appendChild(node.cloneNode(true));
+            });
+            return clone;
+        };
         var container = document.getElementById(sectionId);
         // par defaut, sans optimisation, le contenu est déjà dans le DOM...
         if (container) {
@@ -2397,7 +2416,7 @@ class Catalog extends Control {
                 }
             }
             // on clusterise le contenu
-            if (category.cluster && this.options.optimisation === "clusterize") {
+            if (category.cluster && !category.sectionsOpen && this.options.optimisation === "clusterize") {
                 if (opened) {
                     // on crée une instance clusterize si besoin ou on réactive le clusterize existant
                     if (this.clusterizeRef[category.id] && this.clusterizeRef[category.id][sectionId] && this.clusterizeRef[category.id][sectionId].destroyed) {

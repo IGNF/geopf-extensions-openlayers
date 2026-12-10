@@ -725,26 +725,35 @@ var CatalogDOM = {
             // - on propose un compteur de couches
             // - on ajoute un bouton pour ouvrir/fermer la section
             // - on ajoute un icone avant le titre de la section (optionnel)
-            // - par defaut, les sections sont fermées
             // - on n'utilise pas le composant DSFR "fr-accordion"
             // - ...
             var classNameIcon = (icon && icon.startsWith("fr-icon")) ? icon : "";
             var idCollapseSection = `section-accordion-${categoryId}-${id}`;
+            var sectionClasses = category.sectionsOpen ? "fr-collapse--expanded" : "GPelementHidden gpf-hidden";
+            var heading = category.sectionsCollapsible ? `
+                <button class="GPcatalogButtonSection fr-accordion__btn gpf-accordion__btn" role="section-collapse-${categoryId}" aria-expanded="${category.sectionsOpen}" aria-controls="${idCollapseSection}">
+                    <span class="GPshowCatalogAdvancedTools gpf-hidden"></span>
+                    <span class="catalog-section-icon ${classNameIcon}" role="section-icon-collapse-${categoryId}" style="width: calc(100% - 2rem);">${title}</span>
+                    <span class="catalog-section-count" role="section-count-collapse-${categoryId}" id="section-count-${categoryId}-${id}" style="position: absolute; right: 1.25rem;">${count}</span>
+                </button>
+            ` : `
+                <span class="GPcatalogSectionHeading">
+                    <span class="catalog-section-icon ${classNameIcon}">${title}</span>
+                    <span class="catalog-section-count" id="section-count-${categoryId}-${id}">${count}</span>
+                </span>
+            `;
             return `
             <!-- section -->
             <section 
                 id="section-${categoryId}-${id}" 
                 data-category="${categoryId}"
                 data-id="${id}"
+                data-sections-open="${category.sectionsOpen}"
                 class="fr-accordion" style="contain: content;">
                 <h3 class="fr-accordion__title">
-                    <button class="GPcatalogButtonSection fr-accordion__btn gpf-accordion__btn" role="section-collapse-${categoryId}" aria-expanded="false" aria-controls="${idCollapseSection}">
-                        <span class="GPshowCatalogAdvancedTools gpf-hidden"></span>
-                        <span class="catalog-section-icon ${classNameIcon}" role="section-icon-collapse-${categoryId}" style="width: calc(100% - 2rem);">${title}</span>
-                        <span class="catalog-section-count" role="section-count-collapse-${categoryId}" id="section-count-${categoryId}-${id}" style="position: absolute; right: 1.25rem;">${count}</span>
-                    </button>
+                    ${heading}
                 </h3>
-                <div class="fr-collapse GPelementHidden gpf-hidden" id="${idCollapseSection}">
+                <div class="fr-collapse ${sectionClasses}" id="${idCollapseSection}">
                     ${data}
                 </div>
             </section>
@@ -960,7 +969,7 @@ var CatalogDOM = {
                         collapse.classList.add("fr-collapse--expanded");
                         collapse.classList.remove("GPelementHidden");
                         collapse.classList.remove("gpf-hidden");
-                        if (section) {
+                        if (section && section.dataset.sectionsOpen !== "true") {
                             section.classList.add("catalog-section-full");
                             this.updateVisibilitySectionsByCategory(sectionId, categoryId, false);
                         }
@@ -978,7 +987,7 @@ var CatalogDOM = {
                         collapse.classList.remove("fr-collapse--expanded");
                         collapse.classList.add("GPelementHidden");
                         collapse.classList.add("gpf-hidden");
-                        if (section) {
+                        if (section && section.dataset.sectionsOpen !== "true") {
                             section.classList.remove("catalog-section-full");
                             this.updateVisibilitySectionsByCategory(sectionId, categoryId, true);
                         }

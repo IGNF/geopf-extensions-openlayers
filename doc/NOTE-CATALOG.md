@@ -244,6 +244,7 @@ Elles apparaissent généralement sous forme de boutons radio ou de sections dan
   - `id` : identifiant unique.
   - `default` : indique si elle est sélectionnée par défaut.
   - `section` : si `true`, la sous-catégorie est divisée en sections thématiques.
+  - `sectionsCollapsible` : si `false`, les sections restent ouvertes et ne peuvent pas être repliées (par défaut `true`).
   - `icon` et `iconJson` : pour afficher des icônes spécifiques aux sections.
   - `filter` : permet de filtrer les couches selon un critère (ex : thématique, producteur…).
 
@@ -297,11 +298,26 @@ var catalog = new ol.control.Catalog({
 Les **sections** dans le widget Catalog sont des regroupements dynamiques à l’intérieur d’une sous-catégorie, souvent utilisés pour organiser les couches par **thème** (ex : "Hydrologie", "Agriculture", "Transports").
 
 - Une sous-catégorie avec `section: true` et un `filter` sur un champ (ex : `thematic`) va créer automatiquement une section pour chaque valeur trouvée dans ce champ parmi les couches.
+- Les sections sont fermées par défaut. Avec `sectionsOpen: true` sur la sous-catégorie, elles sont toutes ouvertes initialement et peuvent ensuite être ouvertes ou fermées indépendamment.
+- Avec `sectionsCollapsible: false`, les sections sont toujours ouvertes, même si `sectionsOpen` vaut `false`, et leurs titres ne sont plus des boutons.
+- Pour une sous-catégorie avec `sectionsOpen: true`, le mode `clusterize` n'est pas appliqué : toutes ses couches sont rendues directement. Le mode `on-demand` reste disponible.
+- Cette même limite de `clusterize` s'applique aux sections non repliables.
 - Chaque section affiche les couches correspondant à ce thème.
 - On peut associer une icône à chaque section via la propriété `iconJson`.
 - Les sections facilitent la navigation dans le catalogue en regroupant visuellement les couches par thème ou autre critère.
 - Elles permettent d’afficher des icônes et des titres pour chaque groupe, rendant l’interface plus claire et intuitive.
 - Si une couche possède plusieurs thématiques, elle est regroupée selon la première.
+
+Pour laisser les sections toujours visibles :
+
+```js
+{
+    title: "Par thématique",
+    section: true,
+    sectionsCollapsible: false,
+    filter: { field: "thematic", value: "*" }
+}
+```
 
 Par exemple, pour afficher dans un onglet les seuls fonds de carte regroupés par thématique :
 
@@ -313,6 +329,7 @@ categories: [{
     items: [{
         title: "Par thématique",
         section: true,
+        sectionsOpen: true,
         filter: { field: "thematic", value: "*" }
     }]
 }]
