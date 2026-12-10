@@ -756,6 +756,10 @@ class Route extends Control {
 
         // form: menu des exclusions
         this._showRouteExclusionsElement = this._createShowRouteExclusionsPictoElement();
+        // masqué avec les exclusions (Classic ; en DSFR, ce bouton n'est jamais affiché)
+        if (this.options.prettifyCompute) {
+            this._showRouteExclusionsElement.style.display = "none";
+        }
         routeForm.appendChild(this._showRouteExclusionsElement);
         routeForm.appendChild(this._createRoutePanelFormExclusionOptionsElement(this.options.exclusions, this.options.prettifyCompute));
 
@@ -1342,12 +1346,16 @@ class Route extends Control {
             return;
         }
         /* Sélecteur mode d'itinéraire inactif en mode Pieton */
+        // le bouton des exclusions suit leur fieldset (Classic ; en DSFR, il n'est jamais affiché)
+        var exclusionsToggle = this._showRouteExclusionsElement;
         if (value === "Pieton" && this.options.prettifyCompute === true) {
             shortestDiv.style.display = "none";
             exclusionFieldset.style.display = "none";
+            exclusionsToggle.style.display = "none";
         } else {
             shortestDiv.style.display = "";
             exclusionFieldset.style.display = "";
+            exclusionsToggle.style.display = "";
         }
         this._currentTransport = value;
     }
@@ -1419,6 +1427,22 @@ class Route extends Control {
         this._clear();
 
         this._clearRouteInputOptions();
+
+        // bouton propre au mode Classic : _clearRouteInputOptions (aussi utilisée par clean())
+        // ne remet pas le mode de calcul par défaut sur les boutons radio et ne met pas à jour
+        // les options affichées pour le mode de déplacement (option prettifyCompute)
+        var computationInput = document.getElementById(
+            (this._currentComputation === "shortest" ? "GProuteComputationShortest-" : "GProuteComputationFastest-") + this._uid
+        );
+        if (computationInput) {
+            computationInput.checked = true;
+        }
+        var transportInput = document.getElementById(
+            (this._currentTransport === "Pieton" ? "GProuteTransportPedestrian-" : "GProuteTransportCar-") + this._uid
+        );
+        if (transportInput) {
+            this.onRouteModeTransportChange({ target : transportInput });
+        }
     }
 
     /**
