@@ -749,7 +749,7 @@ var CatalogDOM = {
                 data-category="${categoryId}"
                 data-id="${id}"
                 data-sections-open="${category.sectionsOpen}"
-                class="fr-accordion" style="contain: content;">
+                class="fr-accordion${category.sectionsCollapsible ? "" : " GPcatalogSectionNonCollapsible"}" style="contain: content;">
                 <h3 class="fr-accordion__title">
                     ${heading}
                 </h3>

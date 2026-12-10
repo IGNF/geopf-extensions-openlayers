@@ -46,6 +46,9 @@ for (const optimisation of ["none", "on-demand", "clusterize"]) {
             await expect(buttons.nth(1)).toHaveAttribute("aria-expanded", String(sectionsOpen));
 
             if (sectionsOpen) {
+                if (theme === "dsfr") {
+                    await expect(sections.nth(0).locator(".fr-collapse")).toHaveCSS("padding-top", "16px");
+                }
                 await expect(sections.nth(0).locator("input[type=checkbox]")).toHaveCount(1);
                 await expect(sections.nth(1).locator("input[type=checkbox]")).toHaveCount(3);
                 await buttons.nth(0).click();
@@ -123,6 +126,9 @@ for (const optimisation of ["none", "on-demand", "clusterize"]) {
             const sections = base.locator(".fr-accordion");
             await expect(sections).toHaveCount(2);
             await expect(base.locator(".GPcatalogButtonSection, [aria-expanded]")).toHaveCount(0);
+            if (theme === "dsfr") {
+                await expect(sections.nth(0).locator(".fr-collapse")).toHaveCSS("padding-top", "0px");
+            }
             await expect(sections.nth(0).getByRole("heading", { name : /Cadastre, aménagement/ })).toBeVisible();
             await expect(sections.nth(0).locator("input[type=checkbox]")).toHaveCount(1);
             await expect(sections.nth(1).locator("input[type=checkbox]")).toHaveCount(3);
