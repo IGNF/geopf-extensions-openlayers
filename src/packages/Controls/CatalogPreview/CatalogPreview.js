@@ -23,7 +23,7 @@ const CATALOG_HOVER_LEAVE = "catalog:hover:leave";
 /**
  * @typedef {Object} CatalogPreviewOptions
  * @property {ol.control.Catalog} catalog - contrôle Catalogue dont on prévisualise les couches
- * @property {HTMLElement|String} [target] - conteneur du contrôle (option standard d'un contrôle OpenLayers)
+ * @property {HTMLElement|String} [target] - conteneur du contrôle (par défaut `document.body`)
  * @property {Function} [onEvent] - ({type:"open"|"ready"|"warning"|"error"|"add", ...}) pour la mesure (ex. Matomo)
  * @property {String} [basemap="GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2"] - couche WMTS du fond de l'aperçu
  * @property {Boolean} [hoverBridge=true] - émet `catalog:hover:*` depuis les événements DOM si le
@@ -83,7 +83,7 @@ class CatalogPreview extends Control {
 
         super({
             element : element,
-            target : options.target
+            target : options.target || document.body
         });
 
         this.options = Object.assign({
@@ -373,11 +373,24 @@ class CatalogPreview extends Control {
      * @private
      */
     _placeNextTo (row) {
-        const r = row.getBoundingClientRect();
-        const w = this.element.offsetWidth || 300;
-        const fitsRight = r.right + w < window.innerWidth;
-        this.element.style.left = `${fitsRight ? r.right : Math.max(0, r.left - w)}px`;
-        this.element.style.top = `${Math.max(0, Math.min(r.top, window.innerHeight - 320))}px`;
+        const panel = row.closest?.(".gpf-panel") || row;
+        const panelRect = panel.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        this.element.style.width = "";
+        const width = this.element.offsetWidth || 300;
+        const availableRight = Math.max(0, window.innerWidth - panelRect.right);
+        const availableLeft = Math.max(0, panelRect.left);
+        const placeRight = availableRight >= width || (
+            availableLeft < width && availableRight >= availableLeft
+        );
+        const available = placeRight ? availableRight : availableLeft;
+        const previewWidth = available ? Math.min(width, available) : width;
+        const left = placeRight ? panelRect.right : panelRect.left - previewWidth;
+        if (previewWidth < width) {
+            this.element.style.width = `${previewWidth}px`;
+        }
+        this.element.style.left = `${Math.max(0, Math.min(left, window.innerWidth - previewWidth))}px`;
+        this.element.style.top = `${Math.max(0, Math.min(rowRect.top, window.innerHeight - 320))}px`;
     }
 
     /**
