@@ -154,10 +154,10 @@ L'algorithme est spécifié par la fonction pure `computePreviewView` (annexe A.
 
 | Id | Exigence |
 |---|---|
-| PRV-FUN-030 | Sans zone imposée dans l'emprise, si le centre de la vue courante est dans l'emprise **et** son échelle dans la plage, la mini-carte DOIT utiliser la vue courante (mode `current`). |
-| PRV-FUN-031 | Sans zone imposée dans l'emprise, si le centre est dans l'emprise mais l'échelle hors plage, la mini-carte DOIT conserver le centre et ramener l'échelle à la borne la plus proche (mode `scale-clamped`). |
-| PRV-FUN-032 | Si le centre est hors de l'emprise, la mini-carte DOIT utiliser la première zone de référence (annexe A.1) dont le point est dans l'emprise, à l'échelle de 1:50 000 bornée à la plage (mode `reference-zone`). |
-| PRV-FUN-033 | Si aucune zone de référence n'est dans l'emprise, la mini-carte DOIT utiliser le centre de l'emprise, à la même échelle bornée (mode `bbox-center`). |
+| PRV-FUN-030 | Sans zone imposée dans l'emprise, si le centre de la vue courante est dans l'emprise, la mini-carte DOIT conserver ce centre et utiliser l'échelle automatique définie en annexe A.2. Si cette échelle est identique à l'échelle courante, le mode est `current`. |
+| PRV-FUN-031 | Si l'échelle automatique diffère de l'échelle courante, même lorsque celle-ci est dans la plage, la mini-carte DOIT adapter l'échelle sans déplacer le centre (mode historique `scale-clamped`). |
+| PRV-FUN-032 | Si le centre est hors de l'emprise ou la vue courante absente, la mini-carte DOIT utiliser la première zone de référence (annexe A.1) dont le point est dans l'emprise, à l'échelle automatique (mode `reference-zone`). |
+| PRV-FUN-033 | Si aucune zone de référence n'est dans l'emprise, la mini-carte DOIT utiliser le centre de l'emprise, à la même échelle automatique (mode `bbox-center`). |
 | PRV-FUN-034 | Si l'emprise est absente ou invalide, aucune vue n'est possible : l'état d'erreur `no-view` DOIT s'afficher (PRV-FUN-042). |
 | PRV-FUN-035 | L'indication de zone DOIT être affichée en texte : « Vue actuelle », « Échelle adaptée à la couche », « Zone de prévisualisation définie pour la couche », « Zone de référence : <nom> », « Centre de l'emprise de la couche ». Pour les deux modes d'adaptation automatique, une phrase d'explication DOIT l'accompagner. |
 | PRV-FUN-036 | Une valeur `preview.zone` de `edito.json` (centre et échelle) prévaut sur la vue courante et sur le choix automatique si son centre est dans l'emprise ; son échelle est bornée à la plage de la couche (mode `editorial`). Sinon, le choix automatique est utilisé. |
@@ -194,10 +194,10 @@ L'algorithme est spécifié par la fonction pure `computePreviewView` (annexe A.
 
 | Id | Scénario | Exigences |
 |---|---|---|
-| AC-01 | **Étant donné** le catalogue ouvert sur ordinateur, **quand** je survole « Courbes de niveau » pendant 350 ms, **alors** une bulle s'ouvre avec un squelette puis la carte, et la mention « Vue actuelle ». | 010, 030, 035 |
+| AC-01 | **Étant donné** le catalogue ouvert sur ordinateur et une vue courante dans l'emprise, **quand** je survole « Courbes de niveau » pendant 350 ms, **alors** une bulle s'ouvre avec un squelette puis la carte au même centre, à l'échelle automatique, avec la mention « Échelle adaptée à la couche » si l'échelle change, sinon « Vue actuelle ». | 010, 030, 031, 035 |
 | AC-02 | **Étant donné** que je traverse la liste en moins de 350 ms par ligne, **alors** aucune requête de tuile n'est émise. | 010, 014 |
 | AC-03 | **Étant donné** le focus clavier sur l'icône d'œil, **alors** l'aperçu s'ouvre immédiatement ; **quand** j'appuie sur Échap, **alors** il se ferme et le focus reste sur l'icône. | 011, 050 |
-| AC-04 | **Étant donné** une couche limitée à la Guadeloupe et une vue courante sur Paris, **alors** l'aperçu est centré sur Pointe-à-Pitre à 1:50 000 et indique « Zone de référence : Pointe-à-Pitre ». | 032, 035 |
+| AC-04 | **Étant donné** une couche limitée à la Guadeloupe et une vue courante sur Paris, **alors** l'aperçu est centré sur Pointe-à-Pitre à l'échelle automatique et indique « Zone de référence : Pointe-à-Pitre ». | 032, 035 |
 | AC-05 | **Étant donné** un écran tactile, **quand** j'ouvre l'accordéon d'une ligne, **alors** la mini-carte s'affiche dans le détail sans survol. | 012, 040 |
 | AC-06 | **Étant donné** un service de tuiles indisponible, **alors** après au plus 6 s l'aperçu affiche « Aperçu indisponible » et « Réessayer », en bulle comme en mode intégré. | 042, PRV-DES-022 |
 | AC-07 | **Étant donné** un aperçu en cours, **quand** je coche la couche, **alors** elle est ajoutée immédiatement et l'aperçu ne modifie ni la sélection ni le permalien avant l'ajout. | 053, 060 |
@@ -580,7 +580,7 @@ Aucune évolution liée aux légendes n'est retenue dans cette spécification. T
 | 11 | saint-denis | Saint-Denis (La Réunion) | 55,4504 ; -20,8789 |
 | 12 | mamoudzou | Mamoudzou | 45,2279 ; -12,7871 |
 
-Échelle de référence : 1:50 000, bornée à la plage de la couche.
+Échelle de référence de repli : 1:50 000, bornée à la plage de la couche.
 
 ### A.2 Algorithme de choix de vue (`computePreviewView`)
 
@@ -588,15 +588,23 @@ Aucune évolution liée aux légendes n'est retenue dans cette spécification. T
 entrée : contrainte de la couche (emprise, plage d'échelles), vue courante (ou absente), zones
 1. convertir l'emprise en EPSG:4326 ; si elle est invalide : retourner aucune vue    (PRV-FUN-034)
 2. si le centre imposé est dans l'emprise : mode editorial, centre imposé et échelle bornée (PRV-FUN-036)
-3. si la vue courante existe et son centre est dans l'emprise :
-     échelle ∈ plage  : mode current, centre et échelle courants                       (PRV-FUN-030)
-     sinon            : mode scale-clamped, centre courant, échelle bornée             (PRV-FUN-031)
-4. échelle_ref = borner(50 000, plage)
-5. si une zone a son point dans l'emprise : mode reference-zone, première zone         (PRV-FUN-032)
-6. sinon : mode bbox-center, centre de l'emprise, échelle_ref                          (PRV-FUN-033)
+3. échelle_auto = moyenne géométrique des deux bornes positives finies de la plage ;
+     si une borne manque : échelle_auto = borner(50 000, plage)
+4. si la vue courante existe et son centre est dans l'emprise :
+     échelle courante = échelle_auto : mode current, centre et échelle courants       (PRV-FUN-030)
+     sinon : mode scale-clamped, centre courant, échelle_auto                         (PRV-FUN-031)
+5. si une zone a son point dans l'emprise : mode reference-zone, première zone,
+     échelle_auto                                                                    (PRV-FUN-032)
+6. sinon : mode bbox-center, centre de l'emprise, échelle_auto                         (PRV-FUN-033)
 ```
 
 Une plage d'échelles inversée dans le catalogue est tolérée (les bornes sont réordonnées).
+Les bornes non positives ou non finies sont considérées comme absentes.
+La moyenne géométrique `sqrt(min) × sqrt(max)` correspond au milieu de la plage
+sur une échelle logarithmique : par exemple, entre 1:1 000 et 1:100 000,
+l'aperçu utilise 1:10 000, indépendamment de l'échelle de la carte principale.
+Ce choix favorise une échelle représentative, sans garantir la présence de données
+au centre retenu : l'emprise ne décrit pas leur répartition réelle.
 
 ### A.3 Présentation des vignettes
 

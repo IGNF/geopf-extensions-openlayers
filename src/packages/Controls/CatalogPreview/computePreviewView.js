@@ -5,8 +5,10 @@ import { getTransform, transformExtent } from "ol/proj.js";
  * selon l’emprise et les échelles de la couche :
  * 
  * 1. Elle utilise la zone imposée si son centre est dans l'emprise.
- * 2. Sinon, elle conserve la vue courante si son centre est dans l’emprise et adapte son échelle si nécessaire.
+ * 2. Sinon, elle conserve le centre courant s'il est dans l’emprise.
  * 3. Sinon, elle choisit une zone de référence dans l’emprise, ou le centre de celle-ci.
+ * L'échelle automatique est la moyenne géométrique des bornes positives finies,
+ * ou l'échelle de référence bornée si la plage est incomplète.
  * 
  * Si l’emprise est invalide ou absente, elle renvoie `null` : 
  * l’aperçu affiche alors le fond seul.
@@ -68,8 +70,8 @@ const inBbox = ([lon, lat], b) => {
  * @returns {Object} plage d'échelles {min, max} (inversion tolérée)
  */
 const scaleRange = (c) => {
-    let min = isNum(c.minScaleDenominator) ? c.minScaleDenominator : -Infinity;
-    let max = isNum(c.maxScaleDenominator) ? c.maxScaleDenominator : Infinity;
+    let min = isNum(c.minScaleDenominator) && c.minScaleDenominator > 0 ? c.minScaleDenominator : -Infinity;
+    let max = isNum(c.maxScaleDenominator) && c.maxScaleDenominator > 0 ? c.maxScaleDenominator : Infinity;
     if (min > max) {
         [min, max] = [max, min];
     }
@@ -93,7 +95,7 @@ const clamp = (s, { min, max }) => Math.min(Math.max(s, min), max);
  * @param {Object|null} [p.current] - vue courante {center:[lon,lat], scaleDenominator}
  * @param {Object} [p.zoneOverride] - zone imposée {center:[lon,lat], scaleDenominator}
  * @param {Array} p.zones - zones de référence
- * @param {Number} p.referenceScale - dénominateur d'échelle de référence
+ * @param {Number} p.referenceScale - dénominateur d'échelle de repli si la plage est incomplète
  * @returns {Object|null} {mode, center, scaleDenominator, zone?} ou null (pas de vue possible)
  */
 const computePreviewView = ({ constraint, current = null, zoneOverride, zones, referenceScale }) => {
@@ -138,33 +140,31 @@ const computePreviewView = ({ constraint, current = null, zoneOverride, zones, r
         }
     }
 
+    const automaticScale = isNum(range.min) && isNum(range.max)
+        ? clamp(Math.sqrt(range.min) * Math.sqrt(range.max), range)
+        : clamp(referenceScale, range);
+
     const c = current && current.center;
     const s = current && current.scaleDenominator;
     if (Array.isArray(c) && c.length === 2 && c.every(isNum) && isNum(s) && s > 0 && inBbox(c, bbox)) {
-        const clamped = clamp(s, range);
-        return clamped === s
+        return automaticScale === s
             ? { mode : "current", center : c, scaleDenominator : s }
-            : { mode : "scale-clamped", center : c, scaleDenominator : clamped };
+            : { mode : "scale-clamped", center : c, scaleDenominator : automaticScale };
     }
 
-    // FIXME
-    // gérer le cas où aucune zone ne correspond.
-    // comment calculer la meilleure échelle ?
-
-    const refScale = clamp(referenceScale, range);
     const zone = zones.find((z) => inBbox(z.center, bbox));
     if (zone) {
         return {
             mode : "reference-zone",
             center : zone.center,
-            scaleDenominator : refScale,
+            scaleDenominator : automaticScale,
             zone : { id : zone.id, name : zone.name }
         };
     }
     return {
         mode : "bbox-center",
         center : [(bbox.left + bbox.right) / 2, (bbox.bottom + bbox.top) / 2],
-        scaleDenominator : refScale
+        scaleDenominator : automaticScale
     };
 };
 

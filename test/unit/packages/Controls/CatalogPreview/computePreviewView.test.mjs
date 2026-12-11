@@ -11,13 +11,14 @@ const zones = [
     { id : "pointe-a-pitre", name : "Pointe-à-Pitre", center : [-61.551, 16.241] }
 ];
 
-test("current : centre dans l'emprise, échelle dans la plage", () => {
+test("centre courant conservé, échelle dans la plage remplacée par la moyenne géométrique", () => {
     const v = computePreviewView({ constraint : { bbox : france, minScaleDenominator : 1000, maxScaleDenominator : 100000 }, current : paris, zones, referenceScale });
-    assert.equal(v.mode, "current");
-    assert.equal(v.scaleDenominator, 25000);
+    assert.equal(v.mode, "scale-clamped");
+    assert.deepEqual(v.center, paris.center);
+    assert.equal(v.scaleDenominator, 10000);
 });
 
-test("scale-clamped : échelle ramenée à la borne la plus proche", () => {
+test("scale-clamped : échelle hors plage remplacée par la moyenne géométrique", () => {
     const v = computePreviewView({
         constraint : { bbox : france, minScaleDenominator : 1000, maxScaleDenominator : 100000 },
         current : Object.assign({}, paris, { scaleDenominator : 5e6 }),
@@ -25,7 +26,16 @@ test("scale-clamped : échelle ramenée à la borne la plus proche", () => {
         referenceScale
     });
     assert.equal(v.mode, "scale-clamped");
-    assert.equal(v.scaleDenominator, 100000);
+    assert.equal(v.scaleDenominator, 10000);
+});
+
+test("current : échelle courante déjà égale à l'échelle automatique", () => {
+    const current = { ...paris, scaleDenominator : 10000 };
+    const v = computePreviewView({
+        constraint : { bbox : france, minScaleDenominator : 1000, maxScaleDenominator : 100000 },
+        current, zones, referenceScale
+    });
+    assert.deepEqual(v, { mode : "current", ...current });
 });
 
 test("zone imposée prioritaire sur la vue courante et bornée aux échelles de la couche", () => {
@@ -112,7 +122,8 @@ test("emprise EPSG:3857 convertie en degrés pour le choix de vue", () => {
     assert.equal(outside.mode, "reference-zone");
 
     const currentView = computePreviewView({ constraint, current : paris, zones, referenceScale });
-    assert.equal(currentView.mode, "current");
+    assert.equal(currentView.mode, "scale-clamped");
+    assert.equal(currentView.scaleDenominator, referenceScale);
     assert.deepEqual(currentView.center, paris.center);
 
     const zoneView = computePreviewView({ constraint, zones, referenceScale });
@@ -128,7 +139,7 @@ test("emprise EPSG:3857 convertie en degrés pour le choix de vue", () => {
 
 test("emprise géographique explicite et CRS non transformable", () => {
     const view = computePreviewView({ constraint : { bbox : france, crs : "EPSG:4326" }, current : paris, zones, referenceScale });
-    assert.equal(view.mode, "current");
+    assert.equal(view.mode, "scale-clamped");
     assert.throws(
         () => computePreviewView({ constraint : { bbox : france, crs : "EPSG:999999" }, zones, referenceScale }),
         /EPSG:999999/
@@ -142,13 +153,18 @@ test("plage d'échelles inversée tolérée", () => {
         zones,
         referenceScale
     });
-    assert.equal(v.scaleDenominator, 100000);
+    assert.equal(v.scaleDenominator, 10000);
 });
 
-test("sans vue courante : zone de référence bornée à la plage", () => {
-    const v = computePreviewView({ constraint : { bbox : france, minScaleDenominator : 100000, maxScaleDenominator : 500000 }, zones, referenceScale });
+test("moyenne géométrique commune à la zone de référence et au centre de l'emprise", () => {
+    const constraint = { bbox : france, minScaleDenominator : 1000, maxScaleDenominator : 100000 };
+    const v = computePreviewView({ constraint, zones, referenceScale });
     assert.equal(v.zone.id, "paris");
-    assert.equal(v.scaleDenominator, 100000);
+    assert.equal(v.scaleDenominator, 10000);
+    const centerView = computePreviewView({ constraint, zones : [], referenceScale });
+    assert.equal(centerView.mode, "bbox-center");
+    assert.deepEqual(centerView.center, [2.5, 46]);
+    assert.equal(centerView.scaleDenominator, 10000);
 });
 
 test("les zones fournies remplacent les zones de référence", () => {
@@ -159,9 +175,9 @@ test("les zones fournies remplacent les zones de référence", () => {
     assert.equal(computePreviewView({ constraint : { bbox : france }, zones : [], referenceScale }).mode, "bbox-center");
 });
 
-test("l'échelle de référence fournie est utilisée et bornée", () => {
+test("plage incomplète : l'échelle de référence fournie est utilisée et bornée", () => {
     const view = computePreviewView({
-        constraint : { bbox : france, minScaleDenominator : 1000, maxScaleDenominator : 20000 },
+        constraint : { bbox : france, minScaleDenominator : 1000 },
         zones,
         referenceScale : 15000
     });
@@ -172,4 +188,29 @@ test("l'échelle de référence fournie est utilisée et bornée", () => {
         referenceScale : 15000
     });
     assert.equal(clamped.scaleDenominator, 10000);
+});
+
+test("bornes non positives ou non finies : repli sur l'échelle de référence bornée", () => {
+    for (const minScaleDenominator of [0, -1000, NaN, Infinity]) {
+        const view = computePreviewView({
+            constraint : { bbox : france, minScaleDenominator, maxScaleDenominator : 20000 },
+            current : paris, zones, referenceScale
+        });
+        assert.equal(view.scaleDenominator, 20000);
+    }
+    for (const maxScaleDenominator of [0, -1000, NaN, Infinity]) {
+        const view = computePreviewView({
+            constraint : { bbox : france, minScaleDenominator : 100000, maxScaleDenominator },
+            zones, referenceScale
+        });
+        assert.equal(view.scaleDenominator, 100000);
+    }
+});
+
+test("bornes identiques : échelle unique conservée", () => {
+    const view = computePreviewView({
+        constraint : { bbox : france, minScaleDenominator : 12345, maxScaleDenominator : 12345 },
+        current : paris, zones, referenceScale
+    });
+    assert.equal(view.scaleDenominator, 12345);
 });

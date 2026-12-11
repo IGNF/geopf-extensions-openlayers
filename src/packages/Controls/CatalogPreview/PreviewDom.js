@@ -19,7 +19,7 @@ export const LABELS = {
     },
     note : {
         "current" : "",
-        "scale-clamped" : "La couche n'est pas visible à l'échelle actuelle : l'aperçu utilise l'échelle la plus proche.",
+        "scale-clamped" : "L'aperçu conserve le centre de la carte et utilise une échelle adaptée à la plage d'affichage de la couche.",
         "editorial" : "",
         "reference-zone" : NOTE_ZONE,
         "bbox-center" : NOTE_ZONE
