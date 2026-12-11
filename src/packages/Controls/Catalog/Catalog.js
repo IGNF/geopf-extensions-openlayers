@@ -2256,10 +2256,10 @@ class Catalog extends Control {
         if (searchSpecific) {
             var o = this.categories.find(c => c.id == categoryId); // non strict !
             if (o && o.search) {
-                searchSpecific.classList.remove("gpf-hidden");
+                searchSpecific.classList.remove("gpf-hidden", "GPelementHidden");
                 searchSpecific.classList.add("fr-tabs__panel--selected");
             } else {
-                searchSpecific.classList.add("gpf-hidden");
+                searchSpecific.classList.add("gpf-hidden", "GPelementHidden");
                 searchSpecific.classList.remove("fr-tabs__panel--selected");
             }
         }

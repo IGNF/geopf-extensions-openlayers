@@ -17,11 +17,34 @@ button[id^=GPgetFeatureInfoPicto] {
     background-position: 0px center;
 }
 
+/* Panneau de résultats : même hauteur maximale qu'en DSFR (cf. GPFgetFeatureInfo.css),
+   que la règle commune .GPpanel.gpf-panel, plus spécifique, remplaçait */
+dialog[id^="GPgetFeatureInfoPanel-"].GPpanel {
+  max-height: 52vh;
+}
+
+/* le corps du panneau défile jusqu'à la hauteur du panneau : on lève le plafond
+   de 200px posé sur .GPpanelBody par la feuille Classic du LayerSwitcher */
+dialog[id^="GPgetFeatureInfoPanel-"] > .GPpanelBody {
+  max-height: none;
+}
+
+/* en-têtes d'accordéon sur toute la largeur du panneau, comme en DSFR */
 .GPgfiLayerButton {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0 4px;
     border: unset;
     background: unset;
     text-align: left;
     font-weight: bold;
+    cursor: pointer;
+}
+
+/* contour de focus à l'intérieur du bouton : le panneau masque le débordement horizontal */
+.GPgetFeatureInfo.gpf-widget button.GPgfiLayerButton:focus-visible {
+    outline-offset: -2px;
 }
 
 button[aria-expanded="true"].GPgfiLayerButton span.GPshowGfiLayerFeature {
@@ -31,6 +54,7 @@ button[aria-expanded="true"].GPgfiLayerButton span.GPshowGfiLayerFeature {
 
 .GPshowGfiLayerFeature {
     display: inline-block;
+    flex: 0 0 28px;
     width: 28px;
     height: 28px;
     vertical-align: middle;
@@ -38,6 +62,7 @@ button[aria-expanded="true"].GPgfiLayerButton span.GPshowGfiLayerFeature {
     background-position: -26px 0;
 }
 
-.GPgetFeatureInfoAccordionGroup {
-  max-height: calc(52vh - 92px);
+/* message d'absence de données (option noDataMessage) : marges des utilitaires DSFR fr-py-2w fr-px-2w */
+.GPgetFeatureInfoNoData {
+  padding: 16px;
 }

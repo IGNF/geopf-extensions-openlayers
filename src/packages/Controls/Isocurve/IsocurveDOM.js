@@ -145,7 +145,11 @@ var IsoDOM = {
         container.id = this._addUID("GPisoResultsPanel");
         container.className = "GPelementHidden gpf-hidden";
 
-        var divNew = document.createElement("div");
+        // en Classic, un bouton natif rend la commande utilisable au clavier
+        var divNew = document.createElement(checkDsfr() ? "div" : "button");
+        if (divNew.tagName === "BUTTON") {
+            divNew.type = "button";
+        }
         divNew.id = this._addUID("GPisoResultsNew");
         divNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary fr-m-2w";
         divNew.title = "Modifier le calcul";
@@ -813,6 +817,9 @@ var IsoDOM = {
         var hidden = "";
         if (checkDsfr()) {
             hidden = "GPelementHidden gpf-hidden";
+        } else {
+            // sinon, Entrée dans un champ du formulaire active ce bouton au lieu de lancer le calcul
+            button.type = "button";
         }
         button.className = `GPshowAdvancedToolPicto GPshowMoreOptionsImage GPshowMoreOptions GPshowIsoExclusionsPicto ${hidden} gpf-btn fr-btn--sm fr-btn--tertiary gpf-btn--tertiary fr-icon-arrow-down-fill`;
         button.title = "Exclusions";
@@ -1000,14 +1007,13 @@ var IsoDOM = {
 
         var buttonReset = document.createElement("button");
         buttonReset.id = this._addUID("GPisochronReset");
+        // bouton d'action : ni soumission du formulaire, ni état pressé
+        buttonReset.type = "button";
         buttonReset.className = "GPresetPicto GPisochronReset gpf-btn gpf-btn-icon-reset gpf-btn-icon-isocurve-reset fr-btn fr-btn--secondary gpf-btn--secondary";
         buttonReset.title = "Réinitialiser les paramètres";
         buttonReset.setAttribute("tabindex", "0");
-        buttonReset.setAttribute("aria-pressed", false);
 
         buttonReset.addEventListener("click", function (e) {
-            var status = (e.target.ariaPressed === "true");
-            e.target.setAttribute("aria-pressed", !status);
             self.onIsoResetClick(e);
         });
 
