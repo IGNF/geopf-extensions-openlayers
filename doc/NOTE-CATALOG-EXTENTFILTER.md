@@ -376,7 +376,9 @@ ultérieurement.
   les représentations disponibles ; les constructions tardives sont observées.
 - `moveend` sur la carte : actualiser après déplacement ou zoom.
 - `change:size` : actualiser après redimensionnement.
-- `change:view` : invalider le cache dépendant de la projection et actualiser.
+- `change:view` : actualiser avec la nouvelle vue ; les couvertures, exprimées
+  dans le référentiel commun EPSG:4326, ne dépendent pas de la projection de la
+  vue et restent en cache.
 - changement du toggle : activer ou retirer immédiatement la contribution.
 - ajout ou retrait dans `map.getLayers()` : réévaluer les couches sélectionnées
   et le rendu après la synchronisation effectuée par le catalogue.
@@ -760,10 +762,7 @@ this._mapListenerKeys = [
     map.on("change:size", () => this._refreshAllowedLayersId()),
     map.getLayers().on("add", () => this._scheduleSelectionRefresh()),
     map.getLayers().on("remove", () => this._scheduleSelectionRefresh()),
-    map.on("change:view", () => {
-        this._invalidateCoverageCache();
-        this._refreshAllowedLayersId();
-    })
+    map.on("change:view", () => this._refreshAllowedLayersId())
 ];
 this._refreshAllowedLayersId();
 
@@ -773,9 +772,10 @@ this._mapListenerKeys = [];
 ```
 
 Ce fragment illustre les abonnements, pas une classe complète. Le cycle de vie
-empêche leur duplication. `_invalidateCoverageCache()` invalide les couvertures
-normalisées lorsque le référentiel change ; elles sont aussi invalidées lors
-d'un remplacement des données du catalogue.
+empêche leur duplication. Les couvertures normalisées sont exprimées dans le
+référentiel commun EPSG:4326 : un changement de vue ou de projection ne les
+invalide pas. Elles sont recalculées seulement lors d'un remplacement des données
+du catalogue (`catalog:loaded`).
 
 `_scheduleSelectionRefresh()` regroupe les notifications de sélection et appelle
 `_refreshAllowedLayersId()` après les écouteurs synchrones du catalogue. La tâche
@@ -792,7 +792,7 @@ La méthode `_refreshAllowedLayersId()` suit cet algorithme :
    et annoncer l'attente ; ne pas conserver un résultat présenté comme actuel.
 2. Calculer view.calculateExtent(map.getSize()), puis normaliser cette emprise
    en currentViewExtents dans le référentiel commun.
-3. Préparer les couvertures seulement si leur cache est invalidé.
+3. Préparer les couvertures seulement si les données du catalogue ont changé.
 4. Lire selectedLayersId dans la collection de couches de la carte.
    Calculer nextAllowedLayersId avec collectAllowedLayersId(
        catalogLayers, currentViewExtents, coveragesByLayerId, selectedLayersId
@@ -824,6 +824,32 @@ les abonnements de carte. La suspension ou une erreur invalide aussi ces deux
 résultats. Une réactivation
 recalcule immédiatement les couches autorisées à partir de la vue actuelle.
 Aucun appel réseau ni modification de `Catalog` n'est nécessaire.
+
+### 7.6. État du contrôle et interface
+
+L'implémentation regroupe la disponibilité et le résultat du filtre dans un
+état unique, `_status`, distinct de l'état demandé (`_requestedActive`) :
+
+| État | Signification |
+|---|---|
+| `detached` | Contrôle hors carte. |
+| `incompatible` | Mode ou structure du catalogue non pris en charge. |
+| `mismatch` | Catalogue associé à une autre carte. |
+| `waiting` | Données du catalogue pas encore chargées. |
+| `inactive` | Catalogue exploitable, filtre non demandé. |
+| `suspended` | Filtre demandé, vue de la carte inexploitable. |
+| `applied` | Filtre appliqué à la vue courante. |
+| `error` | Erreur inattendue : aucune couche n'est filtrée. |
+
+Toute actualisation passe par `_refreshAllowedLayersId()`, qui établit cet état,
+applique ou retire la contribution, puis l'enregistre avec `_setStatus()`.
+L'interface est déduite de l'état en un seul endroit (`_updateInterface()`) :
+
+- le toggle reflète l'état demandé, sauf en mode incompatible où il est décoché
+  et désactivé ;
+- les écouteurs de carte ne sont présents que si le filtre est demandé et que le
+  mode est compatible ;
+- la zone de statut annonce l'état ou le résultat, sans répéter un message identique.
 
 ## 8. Organisation des fichiers
 

@@ -28,6 +28,14 @@ const DEFAULT_LABEL = "Limiter aux couches de la zone affichée";
 /** Classes de la recherche du catalogue (lecture seule pour le contrôle). */
 const SEARCH_HIDDEN_CLASSES = ["gpf-hidden", "GPelementHidden"];
 
+/** Messages des états où le filtre demandé ne s'applique pas : [texte, type DSFR]. */
+const STATUS_MESSAGES = {
+    waiting : ["Filtre par zone en attente du chargement du catalogue.", "info"],
+    mismatch : ["Filtre par zone suspendu : le catalogue n'est pas associé à cette carte.", "warning"],
+    suspended : ["Filtre par zone en attente : la vue de la carte n'est pas disponible.", "warning"],
+    error : ["Filtre par zone indisponible suite à une erreur : les couches ne sont pas filtrées.", "error"]
+};
+
 /**
  * @param {*} element - valeur
  * @returns {Boolean} élément DOM exploitable
@@ -45,10 +53,23 @@ const isRow = (node) => !!node && node.nodeType === 1
 
 /**
  * @param {*} node - nœud
+ * @returns {Boolean} nœud qui est ou contient une ligne de couche
+ */
+const containsRow = (node) => isRow(node)
+    || (!!node && node.nodeType === 1 && !!node.querySelector("[data-layeritem]"));
+
+/**
+ * @param {*} node - nœud
  * @returns {Boolean} section de sous-catégorie du catalogue
  */
 const isSection = (node) => !!node && node.nodeType === 1 && node.tagName === "SECTION"
     && typeof node.hasAttribute === "function" && node.hasAttribute("data-category");
+
+/**
+ * @param {Object} layer - configuration d'une couche (catalogue ou carte)
+ * @returns {String} clé "name:service", valeur de l'attribut `data-layer` des lignes
+ */
+const keyOf = (layer) => `${layer.name}:${layer.service}`;
 
 /**
  * @param {Number} count - nombre
@@ -87,6 +108,10 @@ const plural = (count, singular, pluralForm) => `${count} ${count > 1 ? pluralFo
  * structures internes (`layersList`, `contentCatalogContainer`, attributs des lignes,
  * `dataOnDemand`), vérifiées à l'exécution. Les modes d'optimisation `none` et `on-demand`
  * sont pris en charge ; `clusterize` est signalé comme incompatible, sans aucun filtrage.
+ *
+ * Fonctionnement : toute actualisation passe par `_refreshAllowedLayersId()`, qui
+ * détermine l'état du contrôle (`_status`), applique ou retire le filtre, puis met
+ * l'interface en accord avec cet état (`_setStatus()`).
  *
  * Cycle de vie : le contrôle s'initialise à son ajout à la carte, dès que le Catalogue est
  * sur la même carte et que ses données sont chargées (`catalog:loaded` ou branchement tardif).
@@ -149,36 +174,40 @@ class CatalogExtentFilter extends Control {
         this._catalog = catalog;
         /** @private */
         this._uid = uid;
-        /** @private */
+        /** @private Bouton Toggle du filtre */
         this._input = dom.input;
         /** @private */
         this._message = dom.message;
 
+        // ---------------------------------------------------------------- état
+
         /**
-         * état d'activation demandé (indépendant de la disponibilité du calcul)
+         * activation demandée par l'utilisateur ou l'API (valeur de `getActive()`)
          * @private
          */
         this._requestedActive = options.active === true;
-
-        // cycle de vie
-        /** @private */
+        /**
+         * état courant, d'où découle toute l'interface (toggle, message, écouteurs de carte) :
+         * - "detached" : contrôle hors carte ;
+         * - "incompatible" : mode du catalogue non pris en charge (toggle désactivé) ;
+         * - "mismatch" : catalogue sur une autre carte ;
+         * - "waiting" : données du catalogue pas encore chargées ;
+         * - "inactive" : prêt, filtre non demandé ;
+         * - "suspended" : filtre demandé, vue de la carte inexploitable ;
+         * - "applied" : filtre appliqué à la vue courante ;
+         * - "error" : erreur inattendue, aucune couche n'est filtrée.
+         * @private
+         */
+        this._status = "detached";
+        /** @private contrôle présent sur une carte */
         this._attached = false;
-        /** @private */
+        /** @private données préparées et rendu observé (une fois par ajout à la carte) */
         this._initialized = false;
-        /**
-         * disponibilité : "detached" | "waiting" | "mismatch" | "incompatible" | "ready"
-         * @private
-         */
-        this._availability = "detached";
-        /**
-         * état du filtre une fois disponible : "inactive" | "applied" | "suspended" | "error"
-         * @private
-         */
-        this._filterStatus = "inactive";
-        /** @private */
-        this._incompatibility = null;
-        /** @private */
-        this._unsubscribers = [];
+        /** @private une désactivation a eu lieu : elle est annoncée */
+        this._announceDeactivation = false;
+
+        // ---------------------------------------------------------------- écouteurs
+
         /** @private */
         this._controlsListenerKeys = [];
         /** @private */
@@ -189,57 +218,46 @@ class CatalogExtentFilter extends Control {
         this._observer = null;
         /** @private */
         this._selectionTimer = null;
+        // chargement du catalogue : couches et couvertures à préparer de nouveau
+        this._onCatalogLoaded = () => {
+            this._catalogLayersSource = null;
+            this._refreshAllowedLayersId();
+        };
+        // changement du toggle par l'utilisateur
+        this._onToggleChange = () => this._setRequestedActive(this._input.checked, "user");
+        this._input.addEventListener("change", this._onToggleChange);
 
-        // données préparées
+        // ---------------------------------------------------------------- données préparées
+
         /**
          * entrées { id, layer } construites à partir de catalog.layersList
          * @private
          */
         this._catalogLayers = [];
-        /** @private */
+        /** @private objet `layersList` d'où proviennent les données préparées */
         this._catalogLayersSource = null;
-        /**
-         * couvertures normalisées par identifiant, ou null si le cache est invalidé
-         * @private
-         */
-        this._coveragesByLayerId = null;
-        /** @private */
-        this._idsByKey = new Map();
-        /** @private */
-        this._keyById = new Map();
-        /** @private */
-        this._layerByKey = new Map();
+        /** @private entrées { id, layer } par clé "name:service" des lignes */
+        this._layersByKey = new Map();
+        /** @private couvertures normalisées par identifiant */
+        this._coveragesByLayerId = new Map();
+        /** @private avertissements déjà signalés */
+        this._warnings = new Set();
 
-        // résultats
+        // ---------------------------------------------------------------- résultat
+
         /**
          * dernier ensemble autorisé appliqué avec succès, ou null
          * @private
          */
         this._allowedLayersId = null;
-        /**
-         * couches sélectionnées hors emprise (grisées) actuellement appliquées
-         * @private
-         */
-        this._selectedOutsideExtentLayersId = new Set();
-        /**
-         * couches masquées par l'emprise actuellement appliquées
-         * @private
-         */
+        /** @private couches masquées par l'emprise, affichées */
         this._hiddenLayersId = new Set();
+        /** @private couches sélectionnées hors emprise (grisées), affichées */
+        this._selectedOutsideExtentLayersId = new Set();
+        /** @private le rendu doit être refait même si le résultat est inchangé */
+        this._needsRender = true;
 
-        // annonces et avertissements
-        /** @private */
-        this._announced = "";
-        /** @private */
-        this._announceDeactivation = false;
-        /** @private */
-        this._warnings = new Set();
-
-        // écouteur du toggle : changement par l'utilisateur
-        this._onToggleChange = () => this._setRequestedActive(this._input.checked, "user");
-        this._input.addEventListener("change", this._onToggleChange);
-
-        this._syncInput();
+        this._setStatus("detached");
     }
 
     // ################################################################### //
@@ -302,10 +320,9 @@ class CatalogExtentFilter extends Control {
      */
     _attach (map) {
         this._attached = true;
-        this._availability = "waiting";
         this._insertElement();
+        this._catalog.on(CATALOG_LOADED, this._onCatalogLoaded);
 
-        this._listenCatalog(CATALOG_LOADED, () => this._onCatalogLoaded());
         // le catalogue peut être ajouté, retiré ou déplacé sur une autre carte
         const controls = map.getControls && map.getControls();
         if (controls && typeof controls.on === "function") {
@@ -320,10 +337,8 @@ class CatalogExtentFilter extends Control {
             ];
         }
 
-        // écoute de la carte si le filtre est actif, puis branchement tardif ou attente du chargement
-        this._syncMapListeners();
+        // branchement tardif : le catalogue est peut-être déjà chargé
         this._refreshAllowedLayersId();
-        this._syncInput();
     }
 
     /** @private */
@@ -337,26 +352,24 @@ class CatalogExtentFilter extends Control {
             this._observer.disconnect();
             this._observer = null;
         }
-        this._unlistenMap();
         unByKey(this._controlsListenerKeys);
         this._controlsListenerKeys = [];
-        this._unsubscribers.forEach((off) => off());
-        this._unsubscribers = [];
+        this._catalog.un(CATALOG_LOADED, this._onCatalogLoaded);
 
         if (this._initialized) {
-            this._clearContribution();
+            // retrait du masquage et du grisé, sans effacer la recherche
+            this._hiddenLayersId = new Set();
+            this._selectedOutsideExtentLayersId = new Set();
             try {
                 this._render({ restore : true });
             } catch (e) {
                 logger.error("CatalogExtentFilter: échec de la restauration du rendu du catalogue", e);
             }
         }
-        this._initialized = false;
         this._attached = false;
-        this._availability = "detached";
-        this._filterStatus = "inactive";
-        this._setMessage("");
-        this._syncInput();
+        this._initialized = false;
+        this._allowedLayersId = null;
+        this._setStatus("detached");
     }
 
     /**
@@ -376,55 +389,119 @@ class CatalogExtentFilter extends Control {
         container.insertBefore(this.element, reference || null);
     }
 
+    // ################################################################### //
+    // ######################## état ##################################### //
+    // ################################################################### //
+
     /**
-     * @param {String} type - type d'événement du Catalogue
-     * @param {Function} fn - écouteur
+     * @param {Boolean} active - activation demandée
+     * @param {String} trigger - "user" | "api"
      * @private
      */
-    _listenCatalog (type, fn) {
-        this._catalog.on(type, fn);
-        this._unsubscribers.push(() => this._catalog.un(type, fn));
+    _setRequestedActive (active, trigger) {
+        if (active === this._requestedActive) {
+            this._refreshAllowedLayersId();
+            return;
+        }
+        this._requestedActive = active;
+        this._announceDeactivation = !active;
+        this._refreshAllowedLayersId();
+        this._notify({ type : active ? "activate" : "deactivate", trigger : trigger });
     }
 
-    /** @private */
-    _onCatalogLoaded () {
-        // nouvelles données : les couvertures et le dernier résultat sont invalidés
-        this._catalogLayersSource = null;
-        this._coveragesByLayerId = null;
-        this._allowedLayersId = null;
-        this._refreshAllowedLayersId();
+    /**
+     * Point d'entrée unique de l'actualisation : détermine l'état du contrôle,
+     * applique ou retire le filtre, puis met l'interface en accord avec cet état.
+     * La première actualisation réussie après l'ajout à la carte émet `catalog:extentfilter:ready`.
+     * @private
+     */
+    _refreshAllowedLayersId () {
+        const unavailable = this._unavailableStatus();
+        if (unavailable) {
+            this._withdrawContribution();
+            this._setStatus(unavailable);
+            return;
+        }
+
+        const firstTime = !this._initialized;
+        let status;
+        try {
+            this._prepareData();
+            if (firstTime) {
+                this._observe();
+                this._initialized = true;
+                this._needsRender = true;
+            }
+            status = this._applyFilter();
+        } catch (e) {
+            this._fail(e);
+            return;
+        }
+        this._setStatus(status);
+
+        if (firstTime) {
+            /**
+             * event triggered when the extension is initialized
+             *
+             * @event catalog:extentfilter:ready
+             * @defaultValue "catalog:extentfilter:ready"
+             * @group Events
+             * @property {Object} type - event
+             * @property {Boolean} active - activation demandée
+             * @property {Boolean} applied - un résultat de filtrage est appliqué
+             * @property {Object} target - instance CatalogExtentFilter
+             * @example
+             * extentFilter.on("catalog:extentfilter:ready", function (e) {
+             *   console.log(e.active, e.applied);
+             * })
+             */
+            this.dispatchEvent({
+                type : READY_EVENT,
+                active : this._requestedActive,
+                applied : status === "applied"
+            });
+        }
+    }
+
+    /**
+     * @returns {String|null} état qui empêche le filtrage
+     *   ("detached" | "incompatible" | "mismatch" | "waiting"), ou null si le catalogue est exploitable
+     * @private
+     */
+    _unavailableStatus () {
+        if (!this._attached) {
+            return "detached";
+        }
+        if (this._checkCompatibility()) {
+            return "incompatible";
+        }
+        if (this._catalog.getMap() !== this.getMap()) {
+            return "mismatch";
+        }
+        if (!this._isCatalogLoaded()) {
+            return "waiting";
+        }
+        return null;
     }
 
     /**
      * Vérifie que le mode et les structures internes du catalogue sont pris en charge.
      *
-     * @returns {Object|null} incompatibilité { code, message } ou null
+     * @returns {String|null} message d'incompatibilité, ou null
      * @private
      */
     _checkCompatibility () {
         const catalog = this._catalog;
         const options = catalog.options || {};
         const mode = options.optimisation === undefined ? "none" : options.optimisation;
-        if (mode === "clusterize") {
-            return {
-                code : "clusterize",
-                message : "Filtre par zone indisponible : l'optimisation « clusterize » du catalogue n'est pas prise en charge."
-            };
-        }
         if (!SUPPORTED_MODES.includes(mode)) {
-            return {
-                code : "mode",
-                message : `Filtre par zone indisponible : l'optimisation « ${mode} » du catalogue n'est pas prise en charge.`
-            };
+            return `Filtre par zone indisponible : l'optimisation « ${mode} » du catalogue n'est pas prise en charge.`;
         }
         const structureOk = isElement(catalog.contentCatalogContainer)
             && (catalog.layersList === undefined || (catalog.layersList !== null && typeof catalog.layersList === "object"))
             && (mode !== "on-demand" || (catalog.dataOnDemand !== null && typeof catalog.dataOnDemand === "object"));
         if (!structureOk) {
-            return {
-                code : "structure",
-                message : "Filtre par zone indisponible : la structure de ce catalogue n'est pas prise en charge."
-            };
+            return "Filtre par zone indisponible : la structure de ce catalogue n'est pas prise en charge.";
         }
         return null;
     }
@@ -444,164 +521,55 @@ class CatalogExtentFilter extends Control {
     }
 
     /**
-     * Établit la disponibilité du filtre et initialise l'extension si nécessaire.
+     * Mémorise l'état, puis met l'interface en accord avec lui.
      *
-     * @returns {Boolean} l'extension est initialisée et disponible (sans initialisation en cours)
+     * @param {String} status - nouvel état (voir `_status`)
      * @private
      */
-    _evaluate () {
-        if (!this._attached) {
-            return false;
+    _setStatus (status) {
+        if (status !== this._status) {
+            if (status === "incompatible") {
+                logger.warn("CatalogExtentFilter: " + this._checkCompatibility());
+            } else if (status === "mismatch") {
+                logger.warn("CatalogExtentFilter: le catalogue n'est pas associé à la carte du contrôle, filtrage suspendu.");
+            }
         }
-        const incompatibility = this._checkCompatibility();
-        if (incompatibility) {
-            this._setIncompatible(incompatibility);
-            return false;
-        }
-        if (this._availability === "incompatible") {
-            this._incompatibility = null;
-            this._availability = "waiting";
-            this._syncInput();
-            this._syncMapListeners();
-        }
-        if (this._catalog.getMap() !== this.getMap()) {
-            this._suspend("mismatch");
-            return false;
-        }
-        if (!this._isCatalogLoaded()) {
-            this._suspend("waiting");
-            return false;
-        }
-        this._availability = "ready";
-        if (!this._initialized) {
-            this._initialize();
-            return false;
-        }
-        return true;
+        this._status = status;
+        this._updateInterface();
     }
 
     /**
-     * Initialisation : couvertures préparées, observation du rendu, premier résultat,
-     * puis événement de disponibilité.
+     * Seul endroit qui modifie l'interface du contrôle, à partir de l'état demandé et de `_status` :
+     * - le toggle reflète l'état demandé, sauf en mode incompatible (décoché et désactivé) ;
+     * - les écouteurs de carte ne sont présents que si le filtre est demandé et peut s'appliquer ;
+     * - la zone de statut annonce l'état ou le résultat.
      * @private
      */
-    _initialize () {
-        try {
-            this._prepareCatalogLayers();
-            this._ensureCoverages();
-        } catch (e) {
-            this._fail(e);
-            return;
+    _updateInterface () {
+        const incompatible = this._status === "incompatible";
+        this._input.disabled = incompatible;
+        this._input.checked = this._requestedActive && !incompatible;
+
+        if (this._attached && this._requestedActive && !incompatible) {
+            this._listenMap();
+        } else {
+            this._unlistenMap();
         }
-        this._observe();
-        this._initialized = true;
-        this._applyFilter();
-        if (this._filterStatus === "error") {
-            return;
-        }
-        /**
-         * event triggered when the extension is initialized
-         *
-         * @event catalog:extentfilter:ready
-         * @defaultValue "catalog:extentfilter:ready"
-         * @group Events
-         * @property {Object} type - event
-         * @property {Boolean} active - activation demandée
-         * @property {Boolean} applied - un résultat de filtrage est appliqué
-         * @property {Object} target - instance CatalogExtentFilter
-         * @example
-         * extentFilter.on("catalog:extentfilter:ready", function (e) {
-         *   console.log(e.active, e.applied);
-         * })
-         */
-        this.dispatchEvent({
-            type : READY_EVENT,
-            active : this._requestedActive,
-            applied : this._filterStatus === "applied"
-        });
+
+        const [text, type] = this._statusMessage();
+        this._setMessage(text, type);
     }
 
     /**
-     * @param {Object} incompatibility - { code, message }
-     * @private
-     */
-    _setIncompatible (incompatibility) {
-        if (this._availability !== "incompatible") {
-            logger.warn("CatalogExtentFilter: " + incompatibility.message);
-        }
-        this._availability = "incompatible";
-        this._incompatibility = incompatibility;
-        this._syncMapListeners();
-        this._syncInput();
-        this._announceState();
-    }
-
-    /**
-     * Suspend la contribution du filtre (sans perdre l'état demandé).
-     *
-     * @param {String} reason - "waiting" | "mismatch"
-     * @private
-     */
-    _suspend (reason) {
-        if (reason === "mismatch" && this._availability !== "mismatch") {
-            logger.warn("CatalogExtentFilter: le catalogue n'est pas associé à la carte du contrôle, filtrage suspendu.");
-        }
-        this._availability = reason;
-        this._withdrawContribution();
-        this._announceState();
-    }
-
-    /**
-     * Signale une erreur inattendue, retire la contribution et l'annonce.
+     * Erreur inattendue : signalée, contribution retirée, état "error".
      *
      * @param {Error} error - erreur
      * @private
      */
     _fail (error) {
         logger.error("CatalogExtentFilter: filtrage par zone indisponible", error);
-        this._filterStatus = "error";
-        try {
-            this._withdrawContribution();
-        } catch (e) {
-            logger.error("CatalogExtentFilter: échec du retrait du filtrage", e);
-        }
-        this._announceState();
-    }
-
-    // ################################################################### //
-    // ######################## état demandé ############################# //
-    // ################################################################### //
-
-    /**
-     * @param {Boolean} active - activation demandée
-     * @param {String} trigger - "user" | "api"
-     * @private
-     */
-    _setRequestedActive (active, trigger) {
-        if (active === this._requestedActive) {
-            this._syncInput();
-            return;
-        }
-        this._requestedActive = active;
-        this._announceDeactivation = !active;
-        this._syncInput();
-        this._syncMapListeners();
-        if (this._attached) {
-            this._refreshAllowedLayersId();
-        } else {
-            this._announceState();
-        }
-        this._notify({ type : active ? "activate" : "deactivate", trigger : trigger });
-    }
-
-    /**
-     * Synchronise la case native avec l'état demandé et la compatibilité.
-     * @private
-     */
-    _syncInput () {
-        const incompatible = this._availability === "incompatible";
-        this._input.disabled = incompatible;
-        this._input.checked = !incompatible && this._requestedActive;
+        this._withdrawContribution();
+        this._setStatus("error");
     }
 
     /**
@@ -627,31 +595,19 @@ class CatalogExtentFilter extends Control {
     // ################################################################### //
 
     /**
-     * Les écouteurs de carte ne sont présents que pendant l'activation,
-     * y compris l'attente d'une vue ou d'un catalogue exploitables.
+     * Écoute la vue et les couches de la carte (idempotent).
      * @private
      */
-    _syncMapListeners () {
-        if (this._attached && this._requestedActive && this._availability !== "incompatible") {
-            this._listenMap();
-        } else {
-            this._unlistenMap();
-        }
-    }
-
-    /** @private */
     _listenMap () {
         const map = this.getMap();
         if (!map || this._mapListenerKeys.length) {
             return;
         }
+        const refresh = () => this._refreshAllowedLayersId();
         this._mapListenerKeys = [
-            map.on("moveend", () => this._refreshAllowedLayersId()),
-            map.on("change:size", () => this._refreshAllowedLayersId()),
-            map.on("change:view", () => {
-                this._invalidateCoverageCache();
-                this._refreshAllowedLayersId();
-            }),
+            map.on("moveend", refresh),
+            map.on("change:size", refresh),
+            map.on("change:view", refresh),
             map.on("change:layergroup", () => {
                 this._listenLayers();
                 this._scheduleSelectionRefresh();
@@ -660,7 +616,10 @@ class CatalogExtentFilter extends Control {
         this._listenLayers();
     }
 
-    /** @private */
+    /**
+     * Écoute les ajouts et retraits de couches sur la carte (sélection du catalogue).
+     * @private
+     */
     _listenLayers () {
         unByKey(this._layersListenerKeys);
         this._layersListenerKeys = [];
@@ -695,158 +654,94 @@ class CatalogExtentFilter extends Control {
         }, 0);
     }
 
-    /**
-     * Invalide les couvertures normalisées dépendant du référentiel.
-     * @private
-     */
-    _invalidateCoverageCache () {
-        this._coveragesByLayerId = null;
-        this._allowedLayersId = null;
-    }
-
     // ################################################################### //
     // ######################## calcul du filtre ######################### //
     // ################################################################### //
 
     /**
-     * Actualise le filtre : vérifie la disponibilité, puis applique l'état demandé.
+     * Prépare les couches du catalogue et leurs couvertures, une fois par jeu de données.
      * @private
      */
-    _refreshAllowedLayersId () {
-        if (this._evaluate()) {
-            this._applyFilter();
-        }
-    }
-
-    /**
-     * Applique l'état demandé sur la vue courante (extension initialisée et disponible).
-     * @private
-     */
-    _applyFilter () {
-        if (!this._requestedActive) {
-            this._filterStatus = "inactive";
-            this._clearContribution();
-            this._safeRender();
-            this._announceState();
+    _prepareData () {
+        const list = this._catalog.layersList;
+        if (list === this._catalogLayersSource) {
             return;
         }
-        const map = this.getMap();
-        const view = map && map.getView();
-        const size = map && map.getSize();
-        if (!view || !view.isDef() || !Array.isArray(size) || !(size[0] > 0 && size[1] > 0)) {
-            this._suspendView();
-            return;
-        }
-        try {
-            const currentViewExtents = normalizeViewExtent(view.calculateExtent(size), view.getProjection());
-            this._ensureCoverages();
-            const selectedLayersId = this._readSelectedLayersId();
-            const nextAllowedLayersId = collectAllowedLayersId(
-                this._catalogLayers, currentViewExtents, this._coveragesByLayerId, selectedLayersId
-            );
-            const nextSelectedOutsideExtentLayersId = collectSelectedOutsideExtentLayersId(
-                this._catalogLayers, currentViewExtents, this._coveragesByLayerId, selectedLayersId
-            );
-            if (this._filterStatus === "applied"
-                && sameSet(this._allowedLayersId, nextAllowedLayersId)
-                && sameSet(this._selectedOutsideExtentLayersId, nextSelectedOutsideExtentLayersId)) {
-                // résultat inchangé : pas de rafraîchissement du rendu
-                return;
-            }
-            const hiddenLayersId = new Set();
-            for (const { id } of this._catalogLayers) {
-                if (!nextAllowedLayersId.has(id)) {
-                    hiddenLayersId.add(id);
-                }
-            }
-            this._hiddenLayersId = hiddenLayersId;
-            this._selectedOutsideExtentLayersId = nextSelectedOutsideExtentLayersId;
-            this._render();
-            // mémorisation seulement après application réussie
-            this._allowedLayersId = nextAllowedLayersId;
-            this._filterStatus = "applied";
-            this._announceState();
-        } catch (e) {
-            if (e instanceof CoverageError) {
-                logger.warn("CatalogExtentFilter: vue de la carte inexploitable", e.message);
-                this._suspendView();
-                return;
-            }
-            this._fail(e);
-        }
-    }
-
-    /**
-     * Vue ou taille indisponible : aucun résultat obsolète n'est conservé.
-     * @private
-     */
-    _suspendView () {
-        this._filterStatus = "suspended";
-        this._withdrawContribution();
-        this._announceState();
-    }
-
-    /**
-     * Retire le masquage et le grisé appliqués, et invalide le résultat mémorisé.
-     * @private
-     */
-    _withdrawContribution () {
-        const had = this._hiddenLayersId.size > 0 || this._selectedOutsideExtentLayersId.size > 0;
-        this._clearContribution();
-        if (had && this._initialized) {
-            this._render();
-        }
-    }
-
-    /** @private */
-    _clearContribution () {
-        this._hiddenLayersId = new Set();
-        this._selectedOutsideExtentLayersId = new Set();
-        this._allowedLayersId = null;
-    }
-
-    /**
-     * Construit les entrées { id, layer } et les correspondances avec les lignes du DOM
-     * (attribut `data-layer` = "name:service").
-     * @private
-     */
-    _prepareCatalogLayers () {
-        const list = this._catalog.layersList || {};
         this._catalogLayers = Object.entries(list)
             .filter(([, layer]) => layer && typeof layer === "object")
             .map(([id, layer]) => ({ id, layer }));
-        this._idsByKey = new Map();
-        this._keyById = new Map();
-        this._layerByKey = new Map();
-        for (const { id, layer } of this._catalogLayers) {
-            const key = `${layer.name}:${layer.service}`;
-            if (!this._idsByKey.has(key)) {
-                this._idsByKey.set(key, []);
-                this._layerByKey.set(key, layer);
+        // correspondance avec les lignes du DOM (attribut `data-layer` = "name:service")
+        this._layersByKey = new Map();
+        for (const entry of this._catalogLayers) {
+            const key = keyOf(entry.layer);
+            if (!this._layersByKey.has(key)) {
+                this._layersByKey.set(key, []);
             }
-            this._idsByKey.get(key).push(id);
-            this._keyById.set(id, key);
+            this._layersByKey.get(key).push(entry);
         }
+        this._coveragesByLayerId = prepareCoverages(this._catalogLayers, (id, code, message) => {
+            const warning = `${id}|${code}`;
+            if (!this._warnings.has(warning)) {
+                this._warnings.add(warning);
+                logger.warn(`CatalogExtentFilter: couverture inconnue pour la couche ${id} (${code}) : ${message}`);
+            }
+        });
         this._catalogLayersSource = list;
-        this._coveragesByLayerId = null;
+        this._needsRender = true;
     }
 
     /**
-     * Prépare les couvertures une seule fois par jeu de données et référentiel.
+     * Calcule et affiche le résultat du filtre sur la vue courante (catalogue exploitable).
+     *
+     * @returns {String} état atteint : "inactive" | "suspended" | "applied"
      * @private
      */
-    _ensureCoverages () {
-        if (this._catalogLayersSource !== this._catalog.layersList) {
-            this._prepareCatalogLayers();
+    _applyFilter () {
+        const viewExtents = this._requestedActive ? this._readViewExtents() : null;
+        if (!viewExtents) {
+            // filtre non demandé, ou vue inexploitable : aucun résultat obsolète n'est conservé
+            this._allowedLayersId = null;
+            this._showContribution(new Set(), new Set());
+            return this._requestedActive ? "suspended" : "inactive";
         }
-        if (!this._coveragesByLayerId) {
-            this._coveragesByLayerId = prepareCoverages(this._catalogLayers, (id, code, message) => {
-                const warning = `${id}|${code}`;
-                if (!this._warnings.has(warning)) {
-                    this._warnings.add(warning);
-                    logger.warn(`CatalogExtentFilter: couverture inconnue pour la couche ${id} (${code}) : ${message}`);
-                }
-            });
+
+        const selectedLayersId = this._readSelectedLayersId();
+        const allowedLayersId = collectAllowedLayersId(
+            this._catalogLayers, viewExtents, this._coveragesByLayerId, selectedLayersId
+        );
+        const outsideLayersId = collectSelectedOutsideExtentLayersId(
+            this._catalogLayers, viewExtents, this._coveragesByLayerId, selectedLayersId
+        );
+        const hiddenLayersId = new Set(
+            this._catalogLayers.map(({ id }) => id).filter((id) => !allowedLayersId.has(id))
+        );
+        this._showContribution(hiddenLayersId, outsideLayersId);
+        // mémorisation seulement après application réussie
+        this._allowedLayersId = allowedLayersId;
+        return "applied";
+    }
+
+    /**
+     * Emprise de la vue normalisée en EPSG:4326.
+     *
+     * @returns {Array<Array<Number>>|null} emprises de la vue, ou null si la vue est inexploitable
+     * @private
+     */
+    _readViewExtents () {
+        const map = this.getMap();
+        const view = map.getView();
+        const size = map.getSize();
+        if (!view || !view.isDef() || !Array.isArray(size) || !(size[0] > 0 && size[1] > 0)) {
+            return null;
+        }
+        try {
+            return normalizeViewExtent(view.calculateExtent(size), view.getProjection());
+        } catch (e) {
+            if (e instanceof CoverageError) {
+                logger.warn("CatalogExtentFilter: vue de la carte inexploitable", e.message);
+                return null;
+            }
+            throw e;
         }
     }
 
@@ -859,16 +754,53 @@ class CatalogExtentFilter extends Control {
      */
     _readSelectedLayersId () {
         const selected = new Set();
-        const layers = this.getMap().getLayers();
-        layers.forEach((layer) => {
+        this.getMap().getLayers().forEach((layer) => {
             if (!layer || !layer.name || !layer.service) {
                 return;
             }
-            for (const id of this._idsByKey.get(`${layer.name}:${layer.service}`) || []) {
+            for (const { id } of this._layersByKey.get(keyOf(layer)) || []) {
                 selected.add(id);
             }
         });
         return selected;
+    }
+
+    /**
+     * Affiche les couches masquées et grisées. Le rendu est évité si le résultat
+     * est inchangé, sauf s'il est réclamé (`_needsRender`).
+     *
+     * @param {Set<String>} hiddenLayersId - couches à masquer
+     * @param {Set<String>} outsideLayersId - couches sélectionnées hors emprise à griser
+     * @private
+     */
+    _showContribution (hiddenLayersId, outsideLayersId) {
+        if (!this._needsRender
+            && sameSet(hiddenLayersId, this._hiddenLayersId)
+            && sameSet(outsideLayersId, this._selectedOutsideExtentLayersId)) {
+            return;
+        }
+        this._hiddenLayersId = hiddenLayersId;
+        this._selectedOutsideExtentLayersId = outsideLayersId;
+        this._needsRender = true;
+        this._render();
+        this._needsRender = false;
+    }
+
+    /**
+     * Retire le masquage et le grisé, et invalide le résultat mémorisé.
+     * Une erreur de rendu est signalée sans être propagée.
+     * @private
+     */
+    _withdrawContribution () {
+        this._allowedLayersId = null;
+        if (!this._initialized) {
+            return;
+        }
+        try {
+            this._showContribution(new Set(), new Set());
+        } catch (e) {
+            logger.error("CatalogExtentFilter: échec du retrait du filtrage", e);
+        }
     }
 
     // ################################################################### //
@@ -889,6 +821,7 @@ class CatalogExtentFilter extends Control {
                 if (!data) {
                     continue;
                 }
+                // fragment d'une catégorie, ou objet de fragments par section
                 const fragments = typeof data.querySelectorAll === "function" ? [data] : Object.values(data);
                 for (const fragment of fragments) {
                     if (fragment && typeof fragment.querySelectorAll === "function") {
@@ -901,22 +834,13 @@ class CatalogExtentFilter extends Control {
     }
 
     /**
-     * Rendu protégé : une erreur d'adaptation est signalée sans casser le contrôle.
-     * @private
-     */
-    _safeRender () {
-        try {
-            this._render();
-        } catch (e) {
-            this._fail(e);
-        }
-    }
-
-    /**
      * Applique aux lignes du catalogue (DOM affiché et fragments) le masquage par emprise,
      * le grisé des couches sélectionnées hors emprise et la synchronisation de la recherche,
      * puis recalcule les sections et compteurs. Les classes de la recherche et `layer.hidden`
      * ne sont jamais modifiés par le contrôle.
+     *
+     * Une ligne correspond à une clé "name:service" : elle est masquée si toutes ses couches
+     * le sont, grisée si l'une d'elles est hors emprise.
      *
      * @param {Object} [options] - options
      * @param {Boolean} [options.restore=false] - retrait complet (détachement) : les lignes
@@ -925,9 +849,8 @@ class CatalogExtentFilter extends Control {
      */
     _render (options) {
         const restore = !!(options && options.restore);
-        const hiddenKeys = this._keysOf(this._hiddenLayersId, true);
-        const outsideKeys = this._keysOf(this._selectedOutsideExtentLayersId, false);
-        const syncRestore = new Map();
+        const syncedKeys = new Set();
+        const syncedRows = [];
 
         for (const root of this._renderRoots()) {
             for (const row of root.querySelectorAll("[data-layeritem]")) {
@@ -936,27 +859,27 @@ class CatalogExtentFilter extends Control {
                 if (!key) {
                     continue;
                 }
-                toggleClass(row, CLASSNAMES.hidden, hiddenKeys.has(key));
-                this._updateExtentFilterOutsideRow(row, input, outsideKeys.has(key), this._uid);
+                const entries = this._layersByKey.get(key) || [];
+                const hidden = entries.length > 0 && entries.every(({ id }) => this._hiddenLayersId.has(id));
+                const outside = entries.some(({ id }) => this._selectedOutsideExtentLayersId.has(id));
+                toggleClass(row, CLASSNAMES.hidden, hidden);
+                this._updateExtentFilterOutsideRow(row, input, outside, this._uid);
 
-                const layer = this._layerByKey.get(key);
-                const searchHidden = !!layer && layer.hidden === true;
-                const needsSync = searchHidden && !row.classList.contains(SEARCH_HIDDEN_CLASSES[0]);
                 if (restore) {
                     if (row.classList.contains(CLASSNAMES.searchSync)) {
-                        if (!syncRestore.has(key)) {
-                            syncRestore.set(key, []);
-                        }
-                        syncRestore.get(key).push(row);
+                        syncedKeys.add(key);
+                        syncedRows.push(row);
                     }
                 } else {
-                    toggleClass(row, CLASSNAMES.searchSync, needsSync);
+                    // ligne créée sans l'état de recherche déjà enregistré dans `layer.hidden`
+                    const searchHidden = entries.length > 0 && entries[0].layer.hidden === true;
+                    toggleClass(row, CLASSNAMES.searchSync, searchHidden && !row.classList.contains(SEARCH_HIDDEN_CLASSES[0]));
                 }
             }
         }
 
-        if (restore && syncRestore.size) {
-            this._restoreSearchSync(syncRestore);
+        if (syncedRows.length) {
+            this._restoreSearchSync(syncedKeys, syncedRows);
         }
         this._updateSectionCounters();
         this._discardOwnMutations();
@@ -966,46 +889,23 @@ class CatalogExtentFilter extends Control {
      * Retrait de la classe de synchronisation : le catalogue applique d'abord ses propres
      * classes de recherche aux lignes concernées (sans modification de `layer.hidden`).
      *
-     * @param {Map<String, Array<HTMLElement>>} rowsByKey - lignes synchronisées par clé
+     * @param {Set<String>} keys - clés "name:service" des lignes synchronisées
+     * @param {Array<HTMLElement>} rows - lignes synchronisées
      * @private
      */
-    _restoreSearchSync (rowsByKey) {
+    _restoreSearchSync (keys, rows) {
         const catalog = this._catalog;
         if (typeof catalog.updateVisibilityFilteredLayers === "function") {
             const elements = typeof catalog._indexSearchElements === "function" ? catalog._indexSearchElements() : undefined;
-            for (const key of rowsByKey.keys()) {
-                const layer = this._layerByKey.get(key);
-                if (layer) {
+            for (const key of keys) {
+                const entries = this._layersByKey.get(key);
+                if (entries) {
+                    const layer = entries[0].layer;
                     catalog.updateVisibilityFilteredLayers(layer.name, layer.service, layer.hidden === true, elements);
                 }
             }
         }
-        for (const rows of rowsByKey.values()) {
-            rows.forEach((row) => toggleClass(row, CLASSNAMES.searchSync, false));
-        }
-    }
-
-    /**
-     * Convertit des identifiants du catalogue en clés "name:service" des lignes.
-     *
-     * @param {Set<String>} ids - identifiants
-     * @param {Boolean} all - la clé est retenue si tous ses identifiants le sont (sinon : l'un d'eux)
-     * @returns {Set<String>} clés
-     * @private
-     */
-    _keysOf (ids, all) {
-        const keys = new Set();
-        for (const id of ids) {
-            const key = this._keyById.get(id);
-            if (!key || keys.has(key)) {
-                continue;
-            }
-            const sameKeyIds = this._idsByKey.get(key) || [id];
-            if (!all || sameKeyIds.every((other) => ids.has(other))) {
-                keys.add(key);
-            }
-        }
-        return keys;
+        rows.forEach((row) => toggleClass(row, CLASSNAMES.searchSync, false));
     }
 
     /**
@@ -1071,6 +971,10 @@ class CatalogExtentFilter extends Control {
         }
     }
 
+    // ################################################################### //
+    // ##################### observation du catalogue #################### //
+    // ################################################################### //
+
     /**
      * Observe les lignes créées ou remplacées et les changements des classes de recherche.
      * @private
@@ -1100,8 +1004,8 @@ class CatalogExtentFilter extends Control {
     }
 
     /**
-     * Réapplique le résultat courant aux nouvelles lignes et recalcule les compteurs
-     * après une insertion ou une recherche, même si l'ensemble autorisé n'a pas changé.
+     * Réapplique le résultat courant après une modification du catalogue (nouvelles lignes,
+     * recherche, sections), même si l'ensemble autorisé n'a pas changé.
      *
      * @param {Array<MutationRecord>} records - mutations
      * @private
@@ -1110,50 +1014,53 @@ class CatalogExtentFilter extends Control {
         if (!this._initialized) {
             return;
         }
-        let relevant = false;
-        let addedRows = false;
-        for (const record of records) {
-            if (this.element.contains(record.target)) {
-                continue;
-            }
-            if (record.type === "attributes") {
-                if (isRow(record.target)) {
-                    const before = ` ${record.oldValue || ""} `.includes(` ${SEARCH_HIDDEN_CLASSES[0]} `);
-                    if (before !== record.target.classList.contains(SEARCH_HIDDEN_CLASSES[0])) {
-                        relevant = true;
-                    }
-                } else if (isSection(record.target)) {
-                    // visibilité des sections recalculée par le catalogue (recherche, dépliage)
-                    relevant = true;
-                }
-            } else if (record.type === "childList") {
-                if (record.target.classList && record.target.classList.contains("catalog-section-count")) {
-                    // compteur réécrit par le catalogue sans tenir compte du filtre
-                    relevant = true;
-                    continue;
-                }
-                for (const node of record.addedNodes) {
-                    if (isRow(node) || (node.nodeType === 1 && node.querySelector("[data-layeritem]"))) {
-                        relevant = true;
-                        addedRows = true;
-                        break;
-                    }
-                }
-            }
-        }
-        if (!relevant) {
+        const change = this._catalogChange(records);
+        if (!change) {
             return;
         }
         try {
             this._render();
-            if (addedRows) {
+            if (change === "rows") {
                 this._resortSearch();
                 this._discardOwnMutations();
             }
-            this._announceState();
         } catch (e) {
             this._fail(e);
+            return;
         }
+        // le résultat annoncé dépend aussi de la recherche
+        this._updateInterface();
+    }
+
+    /**
+     * @param {Array<MutationRecord>} records - mutations
+     * @returns {String|null} "rows" si des lignes ont été ajoutées, "search" si la recherche,
+     *   les sections ou les compteurs ont changé, null si rien ne concerne le filtre
+     * @private
+     */
+    _catalogChange (records) {
+        const searchClass = SEARCH_HIDDEN_CLASSES[0];
+        let change = null;
+        for (const record of records) {
+            const target = record.target;
+            if (this.element.contains(target)) {
+                continue;
+            }
+            if (record.type === "attributes") {
+                const searchChanged = isRow(target)
+                    && ` ${record.oldValue || ""} `.includes(` ${searchClass} `) !== target.classList.contains(searchClass);
+                // classe de recherche d'une ligne, ou visibilité d'une section recalculée par le catalogue
+                if (searchChanged || isSection(target)) {
+                    change = "search";
+                }
+            } else if (target.classList && target.classList.contains("catalog-section-count")) {
+                // compteur réécrit par le catalogue sans tenir compte du filtre
+                change = "search";
+            } else if (Array.from(record.addedNodes).some(containsRow)) {
+                return "rows";
+            }
+        }
+        return change;
     }
 
     /**
@@ -1184,7 +1091,7 @@ class CatalogExtentFilter extends Control {
             const scores = new Map();
             for (const { layer } of this._catalogLayers) {
                 if (layer.hidden !== true) {
-                    scores.set(`${layer.name}:${layer.service}`, matches.get(layer.key));
+                    scores.set(keyOf(layer), matches.get(layer.key));
                 }
             }
             catalog._sortSearchElements(catalog._indexSearchElements(), scores);
@@ -1197,41 +1104,24 @@ class CatalogExtentFilter extends Control {
     // ################################################################### //
 
     /**
-     * Met à jour la zone de statut selon l'état courant (annonces dédupliquées).
+     * @returns {Array<String>} [texte, type] de la zone de statut pour l'état courant
      * @private
      */
-    _announceState () {
-        if (!this._attached) {
-            this._setMessage("");
-            return;
+    _statusMessage () {
+        const status = this._status;
+        if (status === "detached") {
+            return [""];
         }
-        if (this._availability === "incompatible") {
-            this._setMessage(this._incompatibility.message, "warning");
-            return;
+        if (status === "incompatible") {
+            return [this._checkCompatibility(), "warning"];
         }
         if (!this._requestedActive) {
-            this._setMessage(this._announceDeactivation ? "Filtre par zone désactivé." : "");
-            return;
+            return [this._announceDeactivation ? "Filtre par zone désactivé." : ""];
         }
-        if (this._availability === "waiting") {
-            this._setMessage("Filtre par zone en attente du chargement du catalogue.");
-            return;
+        if (status === "applied") {
+            return [this._resultMessage()];
         }
-        if (this._availability === "mismatch") {
-            this._setMessage("Filtre par zone suspendu : le catalogue n'est pas associé à cette carte.", "warning");
-            return;
-        }
-        if (this._filterStatus === "error") {
-            this._setMessage("Filtre par zone indisponible suite à une erreur : les couches ne sont pas filtrées.", "error");
-            return;
-        }
-        if (this._filterStatus === "suspended") {
-            this._setMessage("Filtre par zone en attente : la vue de la carte n'est pas disponible.", "warning");
-            return;
-        }
-        if (this._filterStatus === "applied") {
-            this._setMessage(this._resultMessage());
-        }
+        return STATUS_MESSAGES[status] || [""];
     }
 
     /**
@@ -1246,12 +1136,11 @@ class CatalogExtentFilter extends Control {
         let visible = 0;
         let unknown = 0;
         for (const { id, layer } of this._catalogLayers) {
-            if (!this._allowedLayersId || !this._allowedLayersId.has(id) || layer.hidden === true) {
+            if (!this._allowedLayersId.has(id) || layer.hidden === true) {
                 continue;
             }
             visible++;
-            const coverage = this._coveragesByLayerId && this._coveragesByLayerId.get(id);
-            if (coverage && coverage.status === "unknown") {
+            if (this._coveragesByLayerId.get(id).status === "unknown") {
                 unknown++;
             }
         }
@@ -1273,15 +1162,16 @@ class CatalogExtentFilter extends Control {
     }
 
     /**
+     * Met à jour la zone de statut ; un message identique n'est pas réannoncé.
+     *
      * @param {String} text - message (vide pour effacer)
      * @param {String} [type="info"] - "info" | "warning" | "error"
      * @private
      */
     _setMessage (text, type) {
-        if (text === this._announced) {
+        if (text === this._message.textContent) {
             return;
         }
-        this._announced = text;
         this._message.className = "fr-message gpf-catalog-extent-filter__message"
             + (text ? ` fr-message--${type || "info"}` : "");
         this._message.textContent = text;
