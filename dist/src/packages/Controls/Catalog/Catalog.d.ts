@@ -192,9 +192,13 @@ export type SubCategories = {
      */
     sections: Array<string>;
     /**
-     * - **TODO** Indique si les sections sont repliables.
+     * - Affiche initialement toutes les sections ouvertes si elles sont repliables.
      */
-    collapsible?: boolean | undefined;
+    sectionsOpen?: boolean | undefined;
+    /**
+     * - Si false, les sections sont toujours ouvertes et ne peuvent pas être repliées.
+     */
+    sectionsCollapsible?: boolean | undefined;
     /**
      * - Indique que l'on souhaite un icone de type dsfr classe pour les sections de la sous-catégorie.
      */
@@ -301,7 +305,8 @@ export type ConfigLayer = any;
  * @property {boolean} [producer=true] - Affiche le producteur sous le titre des couches.
  * @property {boolean} [section] - Indique si la sous-catégorie utilise des sections.
  * @property {Array<string>} sections - Liste des sections (remplie ultérieurement).
- * @property {boolean} [collapsible] - **TODO** Indique si les sections sont repliables.
+ * @property {boolean} [sectionsOpen=false] - Affiche initialement toutes les sections ouvertes si elles sont repliables.
+ * @property {boolean} [sectionsCollapsible=true] - Si false, les sections sont toujours ouvertes et ne peuvent pas être repliées.
  * @property {boolean} [icon] - Indique que l'on souhaite un icone de type dsfr classe pour les sections de la sous-catégorie.
  * @property {Array<Object>} [iconJson] - Liste d'icones (json) pour les sections de la sous-catégorie.
  * @property {boolean} [default=false] - Indique si c'est la sous-catégorie par défaut.
@@ -513,9 +518,10 @@ declare class Catalog extends Control {
      *
      * @param {*} category - Category object containing the filter.
      * @param {*} layers - Object containing all layers.
+     * @param {Object|null} [parentFilter] - Filter inherited from the parent category.
      * @return {Array} - Filtered layers categorized by the provided category.
      */
-    getLayersByCategory(category: any, layers: any): any[];
+    getLayersByCategory(category: any, layers: any, parentFilter?: any | null): any[];
     /**
      * Get container
      *
@@ -1006,6 +1012,14 @@ declare class Catalog extends Control {
      * @private
      */
     private onToggleCatalogSectionClick;
+    /**
+     * Charge ou libère le contenu d'une section dans les modes optimisés.
+     * @param {SubCategories} category - Sous-catégorie de la section.
+     * @param {String} sectionId - Identifiant du contenu de la section.
+     * @param {Boolean} opened - État de la section.
+     * @private
+     */
+    private _updateCatalogSectionContent;
     /**
      * ...
      * @param {Event} e - ...

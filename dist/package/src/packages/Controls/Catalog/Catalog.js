@@ -153,7 +153,8 @@ const matchesAnagramSequence = (query, word) => {
  * @property {boolean} [producer=true] - Affiche le producteur sous le titre des couches.
  * @property {boolean} [section] - Indique si la sous-catégorie utilise des sections.
  * @property {Array<string>} sections - Liste des sections (remplie ultérieurement).
- * @property {boolean} [collapsible] - **TODO** Indique si les sections sont repliables.
+ * @property {boolean} [sectionsOpen=false] - Affiche initialement toutes les sections ouvertes si elles sont repliables.
+ * @property {boolean} [sectionsCollapsible=true] - Si false, les sections sont toujours ouvertes et ne peuvent pas être repliées.
  * @property {boolean} [icon] - Indique que l'on souhaite un icone de type dsfr classe pour les sections de la sous-catégorie.
  * @property {Array<Object>} [iconJson] - Liste d'icones (json) pour les sections de la sous-catégorie.
  * @property {boolean} [default=false] - Indique si c'est la sous-catégorie par défaut.
@@ -562,9 +563,10 @@ class Catalog extends Control {
      * 
      * @param {*} category - Category object containing the filter.
      * @param {*} layers - Object containing all layers.
+     * @param {Object|null} [parentFilter] - Filter inherited from the parent category.
      * @return {Array} - Filtered layers categorized by the provided category.
      */
-    getLayersByCategory (category, layers) {
+    getLayersByCategory (category, layers, parentFilter) {
         // INFO
         // comment gerer les listes de layers filtrées pour chaque categorie ?
         // on doit les stocker si l'on souhaite faire des requêtes
@@ -579,18 +581,22 @@ class Catalog extends Control {
     
         // gestion du filtre des couches
         // le tri se fait avant le filtre si demandé 
-        var filter = category.filter;
-        if (filter) {
+        var filters = [parentFilter, category.filter].filter(Boolean);
+        if (filters.length) {
             var layersSelected = [];
             for (let i = 0; i < layersCategorised.length; i++) {
                 const layer = layersCategorised[i];
-                if (layer[filter.field]) { // FIXME impl. clef multiple : property.property !
-                    var condition = Array.isArray(filter.value) ? filter.value.includes(layer[filter.field].toString()) : (filter.value === "*" || layer[filter.field].toString() === filter.value);
-                    if (condition) {
-                        layersSelected.push(layer);
-                        // on ajoute l'appartenance de la couche à une categorie
-                        this.layersList[layer.key].categories.push(category.id);
+                var condition = filters.every((filter) => {
+                    if (!layer[filter.field]) {
+                        return false;
                     }
+                    var value = layer[filter.field].toString();
+                    return Array.isArray(filter.value) ? filter.value.includes(value) : (filter.value === "*" || value === filter.value);
+                });
+                if (condition) {
+                    layersSelected.push(layer);
+                    // on ajoute l'appartenance de la couche à une categorie
+                    this.layersList[layer.key].categories.push(category.id);
                 }
             }
             // on remplace la liste
@@ -875,10 +881,12 @@ class Catalog extends Control {
                         title : i.title,
                         id : i.id || this.generateID(i.title),
                         producer : i.hasOwnProperty("producer") ? i.producer : true,
-                        default : i.hasOwnProperty("default") ? i.default : false,
+                        default : cat.items.length === 1 || (i.hasOwnProperty("default") ? i.default : false),
                         order : i.hasOwnProperty("order") ? i.order : false,
                         featured : i.hasOwnProperty("featured") ? i.featured : false,
                         section : i.hasOwnProperty("section") ? i.section : false,
+                        sectionsOpen : i.sectionsCollapsible === false || (i.hasOwnProperty("sectionsOpen") ? i.sectionsOpen : false),
+                        sectionsCollapsible : i.hasOwnProperty("sectionsCollapsible") ? i.sectionsCollapsible : true,
                         sections : [], // liste des valeurs des sections remplie ulterieurement !
                         subcategory : true, // new property !
                         icon : i.hasOwnProperty("icon") ? i.icon : false,
@@ -917,7 +925,8 @@ class Catalog extends Control {
                 index = 0;
                 this.categories[index].default = true;
             }
-            return this.categories[index].id;
+            const category = this.categories[index];
+            return category.items && category.items.length === 1 ? category.items[0].id : category.id;
         })();
 
         /**
@@ -1299,6 +1308,7 @@ class Catalog extends Control {
         // et on va créer le contenu de chaque catégorie / sous-catégorie
         // dans le DOM, dans l'ordre des catégories / sous-catégories
         var categories = [];
+        var parentFilters = [];
         this.categories.forEach((category) => {
             if (category.items) {
                 for (let i = 0; i < category.items.length; i++) {
@@ -1330,9 +1340,11 @@ class Catalog extends Control {
                     }
                     element.subcategory = true; // new property !
                     categories.push(element);
+                    parentFilters.push(category.filter);
                 }
             } else {
                 categories.push(category);
+                parentFilters.push(null);
             }
         });
         // Crée uniquement le contenu de la catégorie active
@@ -1354,13 +1366,15 @@ class Catalog extends Control {
                 // on affiche le contenu de la catégorie active
                 // et on charge les autres au fur et à mesure
             }
-            var layersCategorised = this.getLayersByCategory(categories[i], data.layers);
+            var layersCategorised = this.getLayersByCategory(categories[i], data.layers, parentFilters[i]);
             // INFO
             // Avec ou sans données directement dans le DOM si 
             // - en mode cluster, on attend la création du cluster pour ajouter des données
             // - en mode on-demand, on attend la demande de chargement
             // - en mode none, on ajoute directement les données dans le DOM
-            var nodata = (categories[i].cluster && this.options.optimisation === "clusterize") || this.options.optimisation === "on-demand";
+            // Clusterize ne gère qu'une section déployée dans son conteneur de défilement.
+            const useCluster = categories[i].cluster && !(categories[i].section && categories[i].sectionsOpen);
+            const nodata = (useCluster && this.options.optimisation === "clusterize") || this.options.optimisation === "on-demand";
             this._createCatalogContentCategoryTabContent(categories[i], layersCategorised, nodata)
                 .then((data) => {
                     // Utilisation d'un DocumentFragment pour optimiser l'insertion DOM
@@ -1369,7 +1383,7 @@ class Catalog extends Control {
                         fragment.appendChild(data.dom);
                         content.appendChild(fragment);
                         console.log(`Content for category ${categories[i].title} created.`);
-                        if (categories[i].cluster && this.options.optimisation === "clusterize") {
+                        if (useCluster && this.options.optimisation === "clusterize") {
                             if (categories[i].section) {
                                 // INFO
                                 // on realise la clusterisation à la demande
@@ -1384,7 +1398,7 @@ class Catalog extends Control {
                                     return acc;
                                 }, {});
                                 this._updateListenersLayersDOM(content, categories[i].id);
-                            } else {
+                            } else if (data.blocks.length) {
                                 this.clusterizeRef[categories[i].id] = new Clusterize({
                                     scrollId : content.parentElement.id,
                                     contentId : data.blocks[0].domid,
@@ -1406,7 +1420,7 @@ class Catalog extends Control {
                                     acc[item.domid] = item.fragment;
                                     return acc;
                                 }, {});
-                            } else {
+                            } else if (data.blocks.length) {
                                 this.dataOnDemand[categories[i].id] = data.blocks[0].fragment;
                                 if (categories[i].default) {
                                     // fonction de clonage d'un DocumentFragment
@@ -1428,6 +1442,11 @@ class Catalog extends Control {
                             // pas d'optimisation, on ajoute directement les données dans le DOM
                             this._updateListenersLayersDOM(content, categories[i].id);
                             this.checkLayersOnMap();
+                        }
+                        if (categories[i].section && categories[i].sectionsOpen && nodata) {
+                            content.querySelectorAll(".fr-accordion > .fr-collapse").forEach((section) => {
+                                this._updateCatalogSectionContent(categories[i], section.id, true);
+                            });
                         }
                     }
                 });
@@ -2201,10 +2220,14 @@ class Catalog extends Control {
                 prevcontainer.innerHTML = "";
             }
         }
+        // Une sous-catégorie unique est directement active dans son onglet.
+        var selectedCategory = this.categories.find(cat => cat.id == categoryId); // non strict !
+        var contentCategoryId = selectedCategory && selectedCategory.items && selectedCategory.items.length === 1
+            ? selectedCategory.items[0].id : categoryId;
         // sauvegarde de la categorie courrante
-        this.categoryId = categoryId;
+        this.categoryId = contentCategoryId;
 
-        var category = categories.find(cat => cat.id == categoryId); // non strict !
+        var category = categories.find(cat => cat.id == contentCategoryId); // non strict !
 
         // fonction de clonage d'un DocumentFragment
         const cloneFragment = (fragment) => {
@@ -2216,7 +2239,7 @@ class Catalog extends Control {
         };
 
         var selected = (e.target.ariaSelected === "true");
-        var container = document.getElementById(`checkboxes-${categoryId}`);
+        var container = document.getElementById(`checkboxes-${contentCategoryId}`);
 
         // par defaut, sans optimisation, le contenu est déjà dans le DOM...
         if (container && container.children.length === 0) {
@@ -2342,15 +2365,6 @@ class Catalog extends Control {
     onToggleCatalogSectionClick (e, categoryId, sectionId) {
         logger.trace(e);
 
-        // fonction de clonage d'un DocumentFragment
-        const cloneFragment = (fragment) => {
-            const clone = document.createDocumentFragment();
-            fragment.childNodes.forEach(node => {
-                clone.appendChild(node.cloneNode(true));
-            });
-            return clone;
-        };
-
         var categories = []; // remise à plat des catégories / sous-categories
         this.categories.forEach((category) => {
             if (category.items) {
@@ -2365,6 +2379,24 @@ class Catalog extends Control {
         var category = categories.find(cat => cat.id == categoryId); // non strict !
 
         var opened = (e.target.ariaExpanded === "true");
+        this._updateCatalogSectionContent(category, sectionId, opened);
+    }
+
+    /**
+     * Charge ou libère le contenu d'une section dans les modes optimisés.
+     * @param {SubCategories} category - Sous-catégorie de la section.
+     * @param {String} sectionId - Identifiant du contenu de la section.
+     * @param {Boolean} opened - État de la section.
+     * @private
+     */
+    _updateCatalogSectionContent (category, sectionId, opened) {
+        const cloneFragment = (fragment) => {
+            const clone = document.createDocumentFragment();
+            fragment.childNodes.forEach(node => {
+                clone.appendChild(node.cloneNode(true));
+            });
+            return clone;
+        };
         var container = document.getElementById(sectionId);
         // par defaut, sans optimisation, le contenu est déjà dans le DOM...
         if (container) {
@@ -2384,7 +2416,7 @@ class Catalog extends Control {
                 }
             }
             // on clusterise le contenu
-            if (category.cluster && this.options.optimisation === "clusterize") {
+            if (category.cluster && !category.sectionsOpen && this.options.optimisation === "clusterize") {
                 if (opened) {
                     // on crée une instance clusterize si besoin ou on réactive le clusterize existant
                     if (this.clusterizeRef[category.id] && this.clusterizeRef[category.id][sectionId] && this.clusterizeRef[category.id][sectionId].destroyed) {
