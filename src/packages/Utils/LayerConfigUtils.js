@@ -11,6 +11,10 @@ var LayerConfigUtils = {
         var params = {};
         if (config) {
             var service = config.serviceParams.id.split(/:/)[1];
+            if (service === "TMS") {
+                // MapBox needs the complete style metadata, unlike the other layer constructors.
+                return config;
+            }
             var key = Object.keys(config.serviceParams.serverUrl)[0]; // la 1ere par defaut
             params.url = config.serviceParams.serverUrl[key];
             if (service !== "WFS") {

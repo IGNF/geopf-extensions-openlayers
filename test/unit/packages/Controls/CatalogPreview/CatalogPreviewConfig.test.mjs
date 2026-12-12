@@ -4,7 +4,7 @@ import { register } from "node:module";
 
 register("./fixtures/preview-loader.mjs", import.meta.url);
 
-test("construit la configuration depuis le catalogue lorsque Gp.Config est absente", async () => {
+test("gère les configurations du catalogue lorsque Gp.Config est absente", async () => {
     globalThis.window = {};
     globalThis.document = { createElement : () => ({}) };
     const { default : Config } = await import("../../../../../src/packages/Utils/Config.js");
@@ -39,4 +39,24 @@ test("construit la configuration depuis le catalogue lorsque Gp.Config est absen
             description : undefined
         }
     });
+
+    const tmsEntry = {
+        name : "PLAN.IGN",
+        service : "TMS",
+        serviceParams : {
+            id : "GPP:TMS",
+            serverUrl : { full : "https://example.test/tms/1.0.0/" },
+            version : "1.0.0"
+        },
+        styles : [{
+            name : "standard",
+            title : "Style standard",
+            current : true,
+            url : "https://example.test/styles/standard.json"
+        }],
+        title : "Plan IGN",
+        description : "Plan IGN vector tiles",
+        defaultProjection : "EPSG:3857"
+    };
+    assert.strictEqual(preview._configurationFor(tmsEntry), tmsEntry);
 });
