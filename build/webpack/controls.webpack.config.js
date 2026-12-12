@@ -99,6 +99,9 @@ module.exports = (env, argv) => {
             case "CatalogPreview":
                 // ras
                 break;
+            case "CatalogExtentFilter":
+                // ras
+                break;
             case "Territories":
                 // ras
                 break;

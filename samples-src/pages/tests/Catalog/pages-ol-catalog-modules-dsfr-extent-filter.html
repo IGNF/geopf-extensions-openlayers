@@ -1,0 +1,123 @@
+{{#extend "ol-sample-modules-dsfr-layout"}}
+
+{{#content "vendor"}}
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalog.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalog.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalogExtentFilter.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalogExtentFilter.js"></script>
+{{/content}}
+
+{{#content "head"}}
+        <title>Catalogue : filtrage des couches par emprise</title>
+{{/content}}
+
+{{#content "style"}}
+        <style>
+            #map {
+                width: 100%;
+                height: 500px;
+                background: center center no-repeat url("{{ resources }}/geoportal-waiting.gif");
+            }
+            #extent-filter-log {
+                max-height: 12rem;
+                overflow: auto;
+                padding: 0.5rem;
+                font-size: 0.75rem;
+                background: var(--background-alt-grey, #f6f6f6);
+            }
+        </style>
+{{/content}}
+
+{{#content "body"}}
+        <h2>Catalogue avec filtrage par emprise</h2>
+        <p>
+            Ouvrez le catalogue et activez « Limiter aux couches de la zone affichée » :
+            seules les couches dont l'emprise déclarée intersecte la vue de la carte sont proposées.
+            Déplacez la carte (par exemple vers La Réunion) pour actualiser la liste.
+            Une couche ajoutée à la carte reste proposée hors de la zone affichée, grisée, et peut être retirée.
+        </p>
+        <div id="map"></div>
+        <div class="fr-btns-group fr-btns-group--inline fr-mt-2w">
+            <button id="btn-api-on" type="button" class="fr-btn fr-btn--secondary">Activer par l'API</button>
+            <button id="btn-api-off" type="button" class="fr-btn fr-btn--secondary">Désactiver par l'API</button>
+            <button id="btn-reunion" type="button" class="fr-btn fr-btn--tertiary">Aller à La Réunion</button>
+            <button id="btn-paris" type="button" class="fr-btn fr-btn--tertiary">Aller à Paris</button>
+        </div>
+        <h3>Événements du filtre</h3>
+        <pre id="extent-filter-log" aria-live="off"></pre>
+{{/content}}
+
+{{#content "js"}}
+        <script type="text/javascript">
+            if (window.Gp) {
+                // activation des loggers
+                Gp.Logger.enableAll();
+            }
+
+            function log (line) {
+                var element = document.getElementById("extent-filter-log");
+                element.textContent = (line + "\n" + element.textContent).split("\n").slice(0, 12).join("\n");
+            }
+
+            function createMap () {
+                document.getElementById("map").style.backgroundImage = "none";
+                var map = new ol.Map({
+                    target : "map",
+                    layers : [
+                        new ol.layer.Tile({ source : new ol.source.OSM(), opacity : 0.5 })
+                    ],
+                    view : new ol.View({
+                        center : [261600.8, 6249447.8],
+                        zoom : 10
+                    })
+                });
+
+                // 1. d'abord le catalogue
+                var catalog = new ol.control.Catalog({
+                    position : "top-left",
+                    collapsed : false,
+                    optimisation : "on-demand"
+                });
+                map.addControl(catalog);
+
+                // 2. puis le filtre par emprise, associé au catalogue
+                var extentFilter = new ol.control.CatalogExtentFilter({
+                    catalog : catalog,
+                    active : false,
+                    onEvent : function (event) {
+                        // ex. mesure d'utilisation par l'application (Matomo, si autorisée)
+                        log(event.type + " · " + event.trigger);
+                    }
+                });
+                extentFilter.on("catalog:extentfilter:ready", function (e) {
+                    log("ready · active=" + e.active + " · applied=" + e.applied);
+                });
+                map.addControl(extentFilter);
+
+                document.getElementById("btn-api-on").addEventListener("click", function () {
+                    extentFilter.setActive(true);
+                });
+                document.getElementById("btn-api-off").addEventListener("click", function () {
+                    extentFilter.setActive(false);
+                });
+                document.getElementById("btn-reunion").addEventListener("click", function () {
+                    map.getView().animate({ center : [6178231.7, -2403806.5], zoom : 9 });
+                });
+                document.getElementById("btn-paris").addEventListener("click", function () {
+                    map.getView().animate({ center : [261600.8, 6249447.8], zoom : 10 });
+                });
+            }
+
+            Gp.Services.getConfig({
+                customConfigFile : "{{ configurl }}",
+                callbackSuffix : "",
+                timeOut : 20000,
+                onSuccess : createMap,
+                onFailure : function (error) {
+                    console.error(error);
+                }
+            });
+        </script>
+{{/content}}
+
+{{/extend}}
