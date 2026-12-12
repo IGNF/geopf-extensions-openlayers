@@ -76,7 +76,58 @@
                 var catalog = new ol.control.Catalog({
                     position : "top-left",
                     collapsed : false,
-                    optimisation : "on-demand"
+                    optimisation : "on-demand",
+                    categories : [
+                            {
+                                title : "Fonds de carte",
+                                id : "base",
+                                filter : {
+                                    field : "base",
+                                    value : "true"
+                                },
+                                items : [
+                                    {
+                                        title : "Par thématique",
+                                        producer : false,
+                                        section : true,
+                                        sectionsOpen : true,
+                                        sectionsCollapsible: false,
+                                        filter : {
+                                            field : "thematic",
+                                            value : "*"
+                                        }
+                                    }
+                                ]
+                            },
+                            {
+                                title : "Données",
+                                id : "data",
+                                items : [
+                                    {
+                                        title : "Thème",
+                                        default : true,
+                                        section : true,
+                                        filter : {
+                                            field : "thematic",
+                                            value : "*"
+                                        }
+                                    },
+                                    {
+                                        title : "Producteur",
+                                        section : true,
+                                        filter : {
+                                            field : "producer",
+                                            value : "*"
+                                        }
+                                    },
+                                    {
+                                        title : "Autres",
+                                        section : false,
+                                        filter : null
+                                    }
+                                ]
+                            }
+                        ]
                 });
                 map.addControl(catalog);
 
