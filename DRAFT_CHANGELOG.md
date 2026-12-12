@@ -16,6 +16,7 @@ __DATE__
 * ✨ [Added]
 
   - Tests : ajout des tests de rendu (#665)
+  - Catalog : mode preview au survol des couches (#670)
 
 * 🔨 [Changed]
 

@@ -1,0 +1,134 @@
+{{#extend "ol-sample-modules-dsfr-layout"}}
+
+{{#content "vendor"}}
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalog.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalog.js"></script>
+        <!-- Prévisualisation des couches du Catalogue (SPEC-CAT-PRV-001) -->
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalogPreview.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalogPreview.js"></script>
+{{/content}}
+
+{{#content "head"}}
+        <title>Sample OpenLayers LayerCatalog avec prévisualisation des couches</title>
+{{/content}}
+
+{{#content "style"}}
+        <style>
+            div#map {
+                width: 100%;
+                height: 500px;
+                background-image:url("{{ resources }}/geoportal-waiting.gif");
+                background-position:center center;
+                background-repeat:no-repeat;
+            }
+            pre#preview-log {
+                max-height: 12rem;
+                overflow: auto;
+                padding: 0.5rem;
+                font-size: 0.75rem;
+                background: var(--background-alt-grey, #f6f6f6);
+            }
+        </style>
+{{/content}}
+
+{{#content "body"}}
+        <h2>Gestionnaire de catalogue avec prévisualisation des couches au survol</h2>
+        <p>
+            Survolez une couche du catalogue : après un court délai d'intention, une mini-carte s'ouvre
+            à côté de la ligne. <kbd>Échap</kbd> la ferme.
+        </p>
+        <!-- map -->
+        <div id="map">
+        </div>
+        <h3>Événements de l'aperçu (<code>onEvent</code>)</h3>
+        <pre id="preview-log" aria-live="off"></pre>
+{{/content}}
+
+{{#content "js"}}
+        <script type="text/javascript">
+            if (window.Gp) {
+                // activation des loggers
+                Gp.Logger.enableAll();
+            }
+
+            var map;
+            var preview;
+
+            // journal des événements de l'aperçu (démonstration ; en production : Matomo, etc.)
+            var log = function (evt) {
+                var pre = document.getElementById("preview-log");
+                var line = [evt.type, evt.layerId, evt.trigger, evt.mode || evt.code || "", evt.value != null ? evt.value + " ms" : ""]
+                    .filter(Boolean).join(" · ");
+                pre.textContent = (line + "\n" + pre.textContent).split("\n").slice(0, 12).join("\n");
+            };
+
+            var createMap = function() {
+                // on cache l'image de chargement du Géoportail.
+                document.getElementById('map').style.backgroundImage = 'none';
+
+                // Création de la map
+                map = new ol.Map({
+                    target : "map",
+                    layers : [
+                        new ol.layer.Tile({
+                            source: new ol.source.OSM(),
+                            opacity: 0.5
+                        })
+                    ],
+                    view : new ol.View({
+                        center : [288074.8449901076, 6247982.515792289],
+                        zoom : 8
+                    })
+                });
+
+                var catalog = new ol.control.Catalog({
+                    position: "top-left",
+                    titlePrimary : "",
+                    size : "md",
+                    optimisation : "on-demand",
+                    categories : [
+                        {
+                            title : "Cartes de références",
+                            id : "base",
+                            filter : { field : "base", value : "true" }
+                        },
+                        {
+                            title : "Toutes les cartes",
+                            id : "data",
+                            items : [
+                                { title : "Thème", default : true, section : true, filter : { field : "thematic", value : "*" } },
+                                { title : "Producteur", section : true, filter : { field : "producer", value : "*" } },
+                                { title : "Tout", section : false, filter : null }
+                            ]
+                        }
+                    ]
+                });
+
+                map.addControl(catalog);
+
+                // ---- Intégration de la prévisualisation ----------------------------------
+                // Le Catalogue doit déjà être instancié (`catalog` ci-dessus). Un contrôle comme les autres : il écoute le Catalogue (`catalog:loaded`,
+                // `catalog:hover:enter`, `catalog:hover:leave`) et ouvre la mini-carte à côté de la ligne.
+                preview = new ol.control.CatalogPreview({
+                    catalog : catalog,
+                    onEvent : log
+                    // basemap : "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", // fond de l'aperçu (par défaut)
+                    // hoverBridge : false // à désactiver si le Catalogue émet nativement catalog:hover:*
+                });
+                map.addControl(preview);
+            };
+
+            Gp.Services.getConfig({
+                customConfigFile : "{{ configurl }}",
+                callbackSuffix : "",
+                // apiKey: "{{ apikey }}",
+                timeOut : 20000,
+                onSuccess : createMap,
+                onFailure : (e) => {
+                    console.error(e);
+                }
+            });
+        </script>
+{{/content}}
+
+{{/extend}}
