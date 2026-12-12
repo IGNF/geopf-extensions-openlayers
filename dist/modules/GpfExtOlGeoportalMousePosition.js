@@ -8,7 +8,7 @@
  * @copyright copyright (c) IGN 
  * @license AGPL-3.0
  * @author IGN
- * @version 1.0.0-beta.17-672
+ * @version 1.0.0-beta.17-677
  * @date 10/12/2026
  *
  */(()=>{var t={6964(t,e,i){
