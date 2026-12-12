@@ -13,7 +13,27 @@
 * LayerUtils.getAttributions();
 * LayerUtils.intersects();
 */
+const OGC_PIXEL_M = 0.00028;
+
 var LayerUtils = {
+
+    /**
+     * Convert a ground resolution to an OGC scale denominator.
+     * @param {Number} metersPerPixel - Ground resolution in metres per pixel.
+     * @returns {Number} Scale denominator.
+     */
+    getScaleDenominatorFromGroundResolution : function (metersPerPixel) {
+        return metersPerPixel / OGC_PIXEL_M;
+    },
+
+    /**
+     * Convert an OGC scale denominator to a ground resolution.
+     * @param {Number} scaleDenominator - Scale denominator.
+     * @returns {Number} Ground resolution in metres per pixel.
+     */
+    getGroundResolutionFromScaleDenominator : function (scaleDenominator) {
+        return scaleDenominator * OGC_PIXEL_M;
+    },
 
     /**
      * Obtenir le ZoomLevel à partir du ScaleDenominator
@@ -171,7 +191,7 @@ var LayerUtils = {
         // if (crs) {
         // }
 
-        var resolution = scaleDenominator * 0.00028;
+        var resolution = scaleDenominator * OGC_PIXEL_M;
 
         for (var index in resolutionsNatives) {
             if (resolutionsNatives.hasOwnProperty(index)) {

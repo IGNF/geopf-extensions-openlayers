@@ -51,6 +51,7 @@ export { default as GeoportalFullScreen } from "./packages/Controls/FullScreen/G
 export { default as GeoportalOverviewMap } from "./packages/Controls/OverviewMap/GeoportalOverviewMap";
 export { default as Legends } from "./packages/Controls/Legends/Legends";
 export { default as Catalog } from "./packages/Controls/Catalog/Catalog";
+export { default as CatalogPreview } from "./packages/Controls/CatalogPreview/CatalogPreview";
 export { default as Territories } from "./packages/Controls/Territories/Territories";
 export { default as ControlList } from "./packages/Controls/ControlList/ControlList";
 export { default as ContextMenu } from "./packages/Controls/ContextMenu/ContextMenu";

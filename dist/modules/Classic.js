@@ -8,7 +8,7 @@
  * @copyright copyright (c) IGN 
  * @license AGPL-3.0
  * @author IGN
- * @version 1.0.0-beta.17-677
- * @date 10/12/2026
+ * @version 1.0.0-beta.17-670
+ * @date 11/12/2026
  *
  */Classic={}.default;

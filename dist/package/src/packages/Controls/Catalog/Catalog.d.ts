@@ -510,6 +510,13 @@ declare class Catalog extends Control {
      */
     getLayerId(name: any, service: any): string | null;
     /**
+     * Get the catalog entry for a layer.
+     * @param {String} name - Layer name.
+     * @param {String} service - Layer service.
+     * @returns {Object|undefined} Catalog entry, or undefined if not found.
+     */
+    getLayer(name: string, service: string): any | undefined;
+    /**
      * Get layers by category
      * This method filters the layers based on the provided category and sort order if specified.
      * It checks if the category has a filter defined and applies it to the layers.

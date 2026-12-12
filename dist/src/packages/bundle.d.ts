@@ -76,6 +76,7 @@ declare namespace Ol {
         export { GeoportalOverviewMap };
         export { Legends };
         export { Catalog };
+        export { CatalogPreview };
         export { Territories };
         export { ControlList };
         export { ContextMenu };
@@ -126,6 +127,7 @@ import GeoportalFullScreen from "./Controls/FullScreen/GeoportalFullScreen";
 import GeoportalOverviewMap from "./Controls/OverviewMap/GeoportalOverviewMap";
 import Legends from "./Controls/Legends/Legends";
 import Catalog from "./Controls/Catalog/Catalog";
+import CatalogPreview from "./Controls/CatalogPreview/CatalogPreview";
 import Territories from "./Controls/Territories/Territories";
 import ControlList from "./Controls/ControlList/ControlList";
 import ContextMenu from "./Controls/ContextMenu/ContextMenu";
