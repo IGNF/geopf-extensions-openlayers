@@ -653,6 +653,17 @@ class Catalog extends Control {
         return this.container;
     }
 
+    /**
+     * Get content container : zone du catalogue contenant la recherche,
+     * les onglets et les catégories de couches.
+     * Utile aux contrôles externes associés au catalogue (ex. CatalogExtentFilter).
+     *
+     * @returns {HTMLElement|null} content container (null avant la construction du DOM)
+     */
+    getContentContainer () {
+        return this.contentCatalogContainer;
+    }
+
     // ################################################################### //
     // #################### privates methods ############################# //
     // ################################################################### //

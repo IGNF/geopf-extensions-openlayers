@@ -6,7 +6,6 @@ import {
     validBbox,
     normalizeCoverage,
     prepareCoverages,
-    wrapExtentX,
     normalizeViewExtent,
     collectAllowedLayersId,
     collectSelectedOutsideExtentLayersId,
@@ -31,18 +30,18 @@ test("validBbox reprend la convention de CatalogPreview", () => {
 });
 
 test("services autres que TMS : bbox en EPSG:4326 par défaut ou explicite", () => {
-    assert.deepEqual(normalizeCoverage(wmts(france)), { status : "known", extents : [[-5, 41, 10, 51]] });
-    assert.deepEqual(normalizeCoverage(wmts(france, "EPSG:4326")).extents, [[-5, 41, 10, 51]]);
-    assert.deepEqual(normalizeCoverage(wmts(france, "epsg:4326")).extents, [[-5, 41, 10, 51]]);
+    assert.deepEqual(normalizeCoverage(wmts(france)), { status : "known", extent : [-5, 41, 10, 51] });
+    assert.deepEqual(normalizeCoverage(wmts(france, "EPSG:4326")).extent, [-5, 41, 10, 51]);
+    assert.deepEqual(normalizeCoverage(wmts(france, "epsg:4326")).extent, [-5, 41, 10, 51]);
     assert.throws(() => normalizeCoverage(wmts(france, "EPSG:3857")), (e) => e instanceof CoverageError && e.code === "incompatible-crs");
 });
 
 test("TMS : bbox EPSG:3857 convertie vers EPSG:4326, CRS manquant ou incompatible refusé", () => {
     const source = transformExtent([-5, 41, 10, 51], "EPSG:4326", "EPSG:3857");
     const bbox = { left : source[0], bottom : source[1], right : source[2], top : source[3] };
-    approx(normalizeCoverage(tms(bbox, "EPSG:3857")).extents[0], [-5, 41, 10, 51]);
+    approx(normalizeCoverage(tms(bbox, "EPSG:3857")).extent, [-5, 41, 10, 51]);
     const world = 20037508.342789244;
-    approx(normalizeCoverage(tms({ left : -world, bottom : -world, right : world, top : world }, "EPSG:3857")).extents[0],
+    approx(normalizeCoverage(tms({ left : -world, bottom : -world, right : world, top : world }, "EPSG:3857")).extent,
         [-180, -85.0511287798, 180, 85.0511287798]);
     assert.throws(() => normalizeCoverage(tms(bbox, undefined)), { code : "missing-crs" });
     assert.throws(() => normalizeCoverage(tms(bbox, "EPSG:4326")), { code : "incompatible-crs" });
@@ -59,9 +58,10 @@ test("couverture absente : inconnue sans erreur ; invalide : CoverageError", () 
     assert.throws(() => normalizeCoverage(wmts({ left : 0, bottom : 0, right : 200, top : 1 })), { code : "out-of-bounds" });
 });
 
-test("une bbox géographique traversant l'antiméridien est découpée", () => {
-    const coverage = normalizeCoverage(wmts({ left : 170, bottom : -20, right : -170, top : -10 }));
-    assert.deepEqual(coverage.extents, [[170, -20, 180, -10], [-180, -20, -170, -10]]);
+test("une bbox traversant l'antiméridien (left > right) est invalide : couverture inconnue", () => {
+    const pacific = wmts({ left : 170, bottom : -20, right : -170, top : -10 });
+    assert.throws(() => normalizeCoverage(pacific), { code : "invalid-bbox" });
+    assert.deepEqual(prepareCoverages([{ id : "pacific", layer : pacific }]).get("pacific"), { status : "unknown", reason : "invalid-bbox" });
 });
 
 test("prepareCoverages : avertissement par couverture invalide, exception inattendue propagée", () => {
@@ -79,19 +79,10 @@ test("prepareCoverages : avertissement par couverture invalide, exception inatte
     assert.throws(() => prepareCoverages([{ id : "x", layer : broken }]), /boom/);
 });
 
-test("vue : mondes répétés translatés et découpés à l'antiméridien", () => {
-    assert.deepEqual(wrapExtentX([190, 0, 200, 10], -180, 180), [[-170, 0, -160, 10]]);
-    assert.deepEqual(wrapExtentX([170, 0, 190, 10], -180, 180), [[170, 0, 180, 10], [-180, 0, -170, 10]]);
-    assert.deepEqual(wrapExtentX([-500, 0, 500, 10], -180, 180), [[-180, 0, 180, 10]]);
-
-    const world = 20037508.342789244;
-    // vue EPSG:3857 dans le monde de gauche, à cheval sur l'antiméridien
-    const view = transformExtent([170, -20, 190, -10], "EPSG:4326", "EPSG:3857").map((v, i) => (i % 2 === 0 ? v - 2 * world : v));
-    const extents = normalizeViewExtent(view, "EPSG:3857");
-    assert.equal(extents.length, 2);
-    approx(extents[0], [170, -20, 180, -10]);
-    approx(extents[1], [-180, -20, -170, -10]);
-    approx(normalizeViewExtent([-10, -95, 10, 95], "EPSG:4326")[0], [-10, -90, 10, 90]);
+test("vue : emprise convertie en EPSG:4326 et ramenée aux bornes géographiques", () => {
+    const view = transformExtent([-5, 41, 10, 51], "EPSG:4326", "EPSG:3857");
+    approx(normalizeViewExtent(view, "EPSG:3857"), [-5, 41, 10, 51]);
+    approx(normalizeViewExtent([-10, -95, 10, 95], "EPSG:4326"), [-10, -90, 10, 90]);
     assert.throws(() => normalizeViewExtent([0, 0, NaN, 1], "EPSG:3857"), { code : "invalid-view" });
     assert.throws(() => normalizeViewExtent([0, 0, 1, 1], "EPSG:99999"), { code : "transform-unavailable" });
 });
@@ -99,29 +90,21 @@ test("vue : mondes répétés translatés et découpés à l'antiméridien", () 
 test("couches autorisées : intersection, bordure, couverture inconnue et sélection", () => {
     const layers = ["local", "border", "national", "outside", "unknown", "selected"].map((id) => ({ id }));
     const coverages = new Map([
-        ["local", { status : "known", extents : [[2.2, 48.8, 2.5, 48.9]] }],
-        ["border", { status : "known", extents : [[3, 40, 4, 41]] }],
-        ["national", { status : "known", extents : [[-5, 41, 10, 51]] }],
-        ["outside", { status : "known", extents : [[55, -22, 56, -20]] }],
+        ["local", { status : "known", extent : [2.2, 48.8, 2.5, 48.9] }],
+        ["border", { status : "known", extent : [3, 40, 4, 41] }],
+        ["national", { status : "known", extent : [-5, 41, 10, 51] }],
+        ["outside", { status : "known", extent : [55, -22, 56, -20] }],
         ["unknown", { status : "unknown", reason : "absent" }],
-        ["selected", { status : "known", extents : [[55, -22, 56, -20]] }]
+        ["selected", { status : "known", extent : [55, -22, 56, -20] }]
     ]);
-    const view = [[2, 41, 3, 49]];
+    const view = [2, 41, 3, 49];
     const selected = new Set(["selected"]);
     const allowed = collectAllowedLayersId(layers, view, coverages, selected);
     assert.deepEqual([...allowed].sort(), ["border", "local", "national", "selected", "unknown"]);
     assert.deepEqual([...collectSelectedOutsideExtentLayersId(layers, view, coverages, selected)], ["selected"]);
     // intersection partielle sans que le centre de la vue soit dans la couverture
-    assert.ok(collectAllowedLayersId([{ id : "local" }], [[2.4, 48.85, 10, 60]], coverages, new Set()).has("local"));
+    assert.ok(collectAllowedLayersId([{ id : "local" }], [2.4, 48.85, 10, 60], coverages, new Set()).has("local"));
     assert.throws(() => collectAllowedLayersId([{ id : "missing" }], view, coverages, selected), /Couverture non préparée/);
-});
-
-test("une couverture traversant l'antiméridien est retenue par une vue de chaque côté", () => {
-    const coverages = new Map([["pacific", normalizeCoverage(wmts({ left : 170, bottom : -20, right : -170, top : -10 }))]]);
-    const layers = [{ id : "pacific" }];
-    assert.ok(collectAllowedLayersId(layers, [[-175, -15, -172, -12]], coverages, new Set()).has("pacific"));
-    assert.ok(collectAllowedLayersId(layers, [[172, -15, 175, -12]], coverages, new Set()).has("pacific"));
-    assert.equal(collectAllowedLayersId(layers, [[0, -15, 10, -12]], coverages, new Set()).size, 0);
 });
 
 test("sameSet compare la taille puis l'appartenance", () => {

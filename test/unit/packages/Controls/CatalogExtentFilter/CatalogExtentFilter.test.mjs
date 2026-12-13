@@ -273,14 +273,16 @@ test("vue ou taille indisponible : filtrage suspendu et annoncé, puis réappliq
     assert.ok(row(catalog, "REUNION").classList.contains(HIDDEN));
 });
 
-test("catalogue sur une autre carte : filtrage suspendu puis repris", async () => {
+test("catalogue retiré avant le filtre (ordre non respecté) : suspendu à l'actualisation suivante", () => {
     const { map, catalog, filter } = setup({ active : true });
     map.removeControl(catalog);
-    await flush();
+    // les ajouts et retraits du catalogue ne sont pas suivis
+    assert.ok(row(catalog, "REUNION").classList.contains(HIDDEN));
+    map.goTo([2.35, 48.85]);
     assert.ok(!row(catalog, "REUNION").classList.contains(HIDDEN));
     assert.match(message(filter), /pas associé à cette carte/);
     map.addControl(catalog);
-    await flush();
+    map.goTo([2.35, 48.85]);
     assert.ok(row(catalog, "REUNION").classList.contains(HIDDEN));
 });
 

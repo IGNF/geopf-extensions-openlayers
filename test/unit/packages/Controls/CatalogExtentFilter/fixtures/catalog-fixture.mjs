@@ -141,6 +141,8 @@ export class FakeCatalog extends BaseObject {
 
     getMap () { return this.map; }
 
+    getContentContainer () { return this.contentCatalogContainer; }
+
     /** chargement des données puis événement catalog:loaded (avant construction des lignes) */
     load () {
         this.layersList = this.pendingLayers;

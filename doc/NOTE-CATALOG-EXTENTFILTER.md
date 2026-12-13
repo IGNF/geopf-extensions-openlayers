@@ -17,8 +17,8 @@ la retirer de la carte.
 La fonctionnalité est portée par un contrôle autonome, `CatalogExtentFilter`,
 qui reçoit une instance de `Catalog` en option et est ajouté à la carte séparément.
 Comme pour CatalogPreview,
-le catalogue ne connaît pas ce contrôle. Aucune modification de `Catalog` n'est
-prévue pour cette fonctionnalité.
+le catalogue ne connaît pas ce contrôle. La seule modification de `Catalog` est
+l'ajout de l'accesseur public `getContentContainer()`.
 
 Cette proposition s'appuie sur l'examen de [Catalog.js](../src/packages/Controls/Catalog/Catalog.js),
 de [CatalogDOM.js](../src/packages/Controls/Catalog/CatalogDOM.js), des
@@ -102,8 +102,6 @@ L'application retire le contrôle externe avant de détruire le catalogue.
   données, les contenus du catalogue et la carte sont exploitables.
 - L'absence de résultat laisse le toggle et la recherche accessibles, avec un
   message explicite.
-- Le passage de l'antiméridien et l'affichage de mondes répétés ne doivent pas
-  masquer à tort des couches intersectant la vue.
 - Avec l'optimisation `clusterize`, le contrôle signale son incompatibilité et
   n'applique aucun filtrage.
 
@@ -111,7 +109,7 @@ L'application retire le contrôle externe avant de détruire le catalogue.
 
 | Identifiant | Exigence vérifiable |
 |---|---|
-| REQ-001 | La fonctionnalité géographique et son interface sont portées par un contrôle externe recevant le catalogue ; aucune modification de `Catalog` n'est nécessaire. |
+| REQ-001 | La fonctionnalité géographique et son interface sont portées par un contrôle externe recevant le catalogue ; `Catalog` reçoit seulement l'accesseur public `getContentContainer()`. |
 | REQ-002 | Sans extension, le catalogue conserve son comportement actuel. |
 | REQ-003 | Le toggle est désactivé par défaut ; l'application peut demander son activation initiale. |
 | REQ-004 | L'activation applique immédiatement un test d'intersection entre les couvertures déclarées et l'emprise courante exploitable. |
@@ -123,7 +121,7 @@ L'application retire le contrôle externe avant de détruire le catalogue.
 | REQ-010 | Les sections vides, compteurs et messages d'absence de résultat sont cohérents avec les filtres composés. |
 | REQ-011 | Les coordonnées sont validées et comparées dans un référentiel commun, selon un contrat de projection explicite. |
 | REQ-012 | Les couches à couverture inconnue restent proposées ; une métadonnée invalide produit un avertissement explicite et dédupliqué. |
-| REQ-013 | Les emprises franchissant l'antiméridien et les mondes répétés sont pris en charge. |
+| REQ-013 | Ni les couvertures déclarées (cf. 11) ni la vue, limitée à un seul monde, ne franchissent l'antiméridien : aucun découpage n'est nécessaire. |
 | REQ-014 | Le contrôle est utilisable au clavier, nommé explicitement et annonce les changements d'état sans déplacer le focus. |
 | REQ-015 | Le détachement et la destruction du contrôle externe libèrent ses écouteurs et retirent son masquage. |
 | REQ-016 | Aucun appel réseau n'est effectué par le filtre à chaque actualisation de la vue. |
@@ -180,7 +178,7 @@ et gère son cycle de vie dans `setMap`. Il écoute `catalog:loaded`, accède au
 conteneur du catalogue et y installe son interface. Il gère lui-même ses
 abonnements et leur nettoyage. À titre de comparaison, la PR #670 ajoute
 `getLayer(name, service)` à `Catalog`, mais pas de hook pour l'aperçu ; la présente
-proposition n'ajoute même pas cette méthode.
+proposition ajoute seulement l'accesseur `getContentContainer()`, sans hook.
 
 Pour lire les couches, le contrôle utilise `catalog.layersList` : les clés de
 cet objet sont les identifiants exacts du catalogue et les valeurs les
@@ -188,8 +186,11 @@ configurations. Il les convertit localement en entrées `{ id, layer }`. Ces
 identifiants ne sont pas nécessairement les valeurs `name:service` du DOM : la
 correspondance doit utiliser les données de chaque configuration.
 
-Le contrôle insère son propre conteneur dans `contentCatalogContainer`, après
+Le contrôle insère son propre conteneur dans le contenu du catalogue, après
 la recherche globale si elle existe, sinon avant la zone d'attente et les onglets.
+Ce contenu (recherche, onglets, catégories) est obtenu par l'accesseur public
+`catalog.getContentContainer()`, ajouté à `Catalog` pour éviter de lire une
+propriété interne.
 Son bouton de filtrage est intégré à `CatalogExtentFilter`, sans élément UI
 générique séparé. Il crée son propre identifiant DOM unique et retire seulement
 ses propres éléments.
@@ -200,7 +201,8 @@ globaux.
 
 Le catalogue actuel n'expose pas d'API de filtrage externe. L'adaptation du rendu
 appartient donc au contrôle externe et dépend de détails internes : `layersList`,
-`contentCatalogContainer`, les attributs des lignes et `dataOnDemand`. Ces accès
+les attributs des lignes et `dataOnDemand`. Le conteneur du contenu est obtenu par
+l'accesseur public `getContentContainer()`. Ces accès
 sont isolés dans l'adaptateur du contrôle et vérifiés à l'exécution ; une
 structure ou un mode non pris en charge est signalé, sans prétendre que le
 filtrage fonctionne.
@@ -445,16 +447,20 @@ Règles :
 4. si une bbox est fournie, traiter un format ou un CRS absent lorsqu'il est
    requis, non reconnu ou incompatible avec ce contrat comme une couverture
    inconnue, avec avertissement ;
-5. vérifier les valeurs finies, l'ordre vertical et les bornes attendues ;
-6. traiter un intervalle longitudinal traversant l'antiméridien comme un cas
-   géographique à découper, pas comme un rectangle projeté ordinaire invalide.
+5. vérifier les valeurs finies, l'ordre (`left < right`, `bottom < top`) et les
+   bornes attendues ;
+6. aucune couverture déclarée ne traverse l'antiméridien (cf. 11) : une bbox
+   avec `left > right` est invalide et la couverture est inconnue, avec
+   avertissement.
 
 La comparaison se fait dans un référentiel commun. Pour les projections non
 linéaires, la transformation d'emprise doit échantillonner les bords afin de
 limiter les erreurs d'une transformation des seuls coins.
 
-La gestion des mondes répétés tient compte de la capacité de la projection à
-boucler horizontalement et découpe ou translate les emprises avant comparaison.
+La vue OpenLayers est limitée à un seul monde (`multiWorld: false` par défaut,
+non modifié par l'application) : elle ne traverse pas l'antiméridien et
+n'affiche pas de monde répété. Son emprise est convertie en EPSG:4326 puis
+ramenée aux bornes géographiques, sans découpage.
 
 Une bbox est une couverture déclarée, parfois large ou approximative. Ce filtre
 ne garantit ni la présence réelle de données, ni la disponibilité réseau du service.
@@ -504,9 +510,9 @@ Les différences nécessaires restent explicites :
 - CatalogPreview utilise `constraint.crs ?? "EPSG:4326"` ; le filtre applique ce
   défaut aux services autres que TMS, conformément au contrat ci-dessus. Il
   vérifie explicitement le CRS des TMS et signale les incohérences.
-- `validBbox` de l'aperçu rejette `left >= right` ; une couverture traversant
-  l'antiméridien est d'abord découpée en bbox ordinaires avant validation.
-  La vue et les mondes répétés sont également normalisés avant intersection.
+- Comme `validBbox` de l'aperçu, le filtre rejette `left >= right` : aucune
+  couverture déclarée ne traverse l'antiméridien. La vue, limitée à un seul
+  monde, est une emprise unique.
 - La transformation conserve l'échantillonnage des bords requis pour le filtre ;
   la disponibilité de la projection et de sa transformation doit être vérifiée.
 - Une couverture absente ou invalide ne produit pas la même décision métier :
@@ -523,8 +529,7 @@ masquage, le cache et le cycle de vie restent dans CatalogExtentFilter.
 
 Cette extraction devra conserver les comportements de chaque widget et leurs
 tests, avec des cas communs de bbox géographique et projetée, coordonnées
-invalides et contact de bordure. Les cas antiméridien et mondes répétés permettront
-de préciser les limites du contrat partagé, sans imposer une régression à l'aperçu.
+invalides et contact de bordure. La normalisation de la vue reste propre au filtre.
 
 ### 6.4. Couverture inconnue et erreurs
 
@@ -604,7 +609,7 @@ distributions bundle et modules.
 ### 7.2. Adaptateur externe du rendu
 
 L'adaptateur appartient à `CatalogExtentFilter` ; il ne rajoute aucune méthode
-à `Catalog`. Il reçoit les ensembles des identifiants à masquer et des couches
+de filtrage à `Catalog`. Il reçoit les ensembles des identifiants à masquer et des couches
 sélectionnées hors emprise à griser, et :
 
 1. associe les identifiants de `layersList` aux lignes `data-layeritem` via
@@ -639,10 +644,11 @@ appelle la méthode parente et pilote l'attachement ou le détachement :
   la recherche, puis retirer uniquement l'interface du contrôle ;
 - `dispose()` effectue également ce nettoyage de manière idempotente.
 
-Un décalage entre la carte du catalogue et celle du contrôle doit être signalé
-et suspendre le filtrage ; le détachement ou le changement de carte du catalogue
-doit aussi être détecté. L'application doit retirer le contrôle externe avant le
-catalogue. La destruction du catalogue sans retrait préalable ne constitue pas un
+L'ordre d'ajout et de retrait est à la charge de l'application : le catalogue
+est ajouté à la carte avant le contrôle externe, et retiré après lui. Le
+contrôle ne suit pas les ajouts et retraits du catalogue sur la carte. À chaque
+actualisation, il vérifie seulement que le catalogue est sur la même carte : un
+décalage est signalé (logger et zone de statut) et suspend le filtrage. La destruction du catalogue sans retrait préalable ne constitue pas un
 signal fiable ; ce cas doit être traité explicitement ou documenté comme non pris
 en charge, sans promettre un nettoyage automatique non vérifié.
 
@@ -653,12 +659,11 @@ La fonction reçoit quatre données préparées :
 - `catalogLayers` : les entrées `{ id, layer }` construites par le contrôle
   externe à partir de `Object.entries(catalog.layersList)`, en convertissant
   chaque paire `[id, layer]` en objet `{ id, layer }`.
-- `currentViewExtents` : une ou plusieurs emprises représentant la vue actuelle
-  de la carte. Elles sont exprimées dans une projection commune et peuvent être
-  plusieurs si la vue traverse l'antiméridien ou un monde répété.
+- `currentViewExtent` : l'emprise de la vue actuelle de la carte, exprimée dans
+  le référentiel commun EPSG:4326.
 - `coveragesByLayerId` : une `Map` qui associe l'identifiant de chaque couche à
-  sa couverture normalisée. Pour une couverture connue, `extents` contient une
-  ou plusieurs emprises de cette couche, dans la même projection que la vue.
+  sa couverture normalisée. Pour une couverture connue, `extent` contient
+  l'emprise de cette couche, dans la même projection que la vue.
   Une couverture inconnue est représentée par `status: "unknown"`.
 - `selectedLayersId` : les identifiants des couches du catalogue présentes sur
   la carte. La correspondance utilise `name` et `service` des couches, comme
@@ -669,16 +674,14 @@ La fonction reçoit quatre données préparées :
 Ainsi, `coveragesByLayerId` ne désigne pas une emprise unique : c'est l'index des
 couvertures de toutes les couches du catalogue, et non uniquement des couches
 visibles ou des fragments chargés à l'écran. Chaque couverture décrit l'emprise
-géographique déclarée pour une couche. Ses `extents` peuvent être découpées ou
-translatées pendant la normalisation pour gérer l'antiméridien et les mondes
-répétés ; ce sont des morceaux géométriques de cette couverture, pas des
-fragments de données de la couche. L'extrait ci-dessous montre seulement le test
-d'intersection, pas cette préparation géographique :
+géographique déclarée pour une couche, convertie en EPSG:4326. Seule la vue
+peut être découpée en plusieurs emprises. L'extrait ci-dessous montre seulement
+le test d'intersection, pas cette préparation géographique :
 
 ```js
 import { intersects } from "ol/extent";
 
-function collectAllowedLayersId (catalogLayers, currentViewExtents, coveragesByLayerId, selectedLayersId) {
+function collectAllowedLayersId (catalogLayers, currentViewExtent, coveragesByLayerId, selectedLayersId) {
     var allowedLayersId = new Set();
     for (const { id } of catalogLayers) {
         var layerCoverage = coveragesByLayerId.get(id);
@@ -689,12 +692,7 @@ function collectAllowedLayersId (catalogLayers, currentViewExtents, coveragesByL
             allowedLayersId.add(id);
             continue;
         }
-        var intersectsCurrentView = currentViewExtents.some(function (viewExtent) {
-            return layerCoverage.extents.some(function (coverageExtent) {
-                return intersects(viewExtent, coverageExtent);
-            });
-        });
-        if (intersectsCurrentView) {
+        if (intersects(currentViewExtent, layerCoverage.extent)) {
             allowedLayersId.add(id);
         }
     }
@@ -719,7 +717,7 @@ Carte / taille / vue / catalogue indisponible
     -> retirer le masquage géographique, annoncer l'attente, conserver l'état demandé.
 État actif et données disponibles
     -> calculer l'emprise de la vue avec view.calculateExtent(map.getSize()) ;
-    -> la normaliser en currentViewExtents et préparer coveragesByLayerId dans le même référentiel ;
+    -> la normaliser en currentViewExtent et préparer coveragesByLayerId dans le même référentiel ;
     -> collecter les identifiants autorisés, incluant les couches sélectionnées ;
     -> calculer les couches sélectionnées hors emprise à griser ;
     -> déduire les identifiants à masquer parmi toutes les couches du catalogue ;
@@ -760,8 +758,8 @@ import { unByKey } from "ol/Observable";
 this._mapListenerKeys = [
     map.on("moveend", () => this._refreshAllowedLayersId()),
     map.on("change:size", () => this._refreshAllowedLayersId()),
-    map.getLayers().on("add", () => this._scheduleSelectionRefresh()),
-    map.getLayers().on("remove", () => this._scheduleSelectionRefresh()),
+    map.getLayers().on("add", () => this._refreshAfterLayersChange()),
+    map.getLayers().on("remove", () => this._refreshAfterLayersChange()),
     map.on("change:view", () => this._refreshAllowedLayersId())
 ];
 this._refreshAllowedLayersId();
@@ -777,7 +775,7 @@ référentiel commun EPSG:4326 : un changement de vue ou de projection ne les
 invalide pas. Elles sont recalculées seulement lors d'un remplacement des données
 du catalogue (`catalog:loaded`).
 
-`_scheduleSelectionRefresh()` regroupe les notifications de sélection et appelle
+`_refreshAfterLayersChange()` regroupe les notifications de sélection et appelle
 `_refreshAllowedLayersId()` après les écouteurs synchrones du catalogue. La tâche
 différée est annulée ou invalidée au détachement. Le contrôle lit la collection
 actuelle de la carte, sans modifier lui-même les cases ni ajouter ou retirer de
@@ -791,11 +789,11 @@ La méthode `_refreshAllowedLayersId()` suit cet algorithme :
    En cas d'indisponibilité : retirer le masquage, mettre allowedLayersId à null
    et annoncer l'attente ; ne pas conserver un résultat présenté comme actuel.
 2. Calculer view.calculateExtent(map.getSize()), puis normaliser cette emprise
-   en currentViewExtents dans le référentiel commun.
+   en currentViewExtent dans le référentiel commun.
 3. Préparer les couvertures seulement si les données du catalogue ont changé.
 4. Lire selectedLayersId dans la collection de couches de la carte.
    Calculer nextAllowedLayersId avec collectAllowedLayersId(
-       catalogLayers, currentViewExtents, coveragesByLayerId, selectedLayersId
+       catalogLayers, currentViewExtent, coveragesByLayerId, selectedLayersId
    ).
    Calculer aussi nextSelectedOutsideExtentLayersId pour le grisé.
 5. Si les deux ensembles mémorisés correspondent aux deux nouveaux ensembles :
@@ -823,7 +821,7 @@ remet `allowedLayersId` à `null`, vide `selectedOutsideExtentLayersId` et libè
 les abonnements de carte. La suspension ou une erreur invalide aussi ces deux
 résultats. Une réactivation
 recalcule immédiatement les couches autorisées à partir de la vue actuelle.
-Aucun appel réseau ni modification de `Catalog` n'est nécessaire.
+Aucun appel réseau n'est nécessaire.
 
 ### 7.6. État du contrôle et interface
 
@@ -892,7 +890,7 @@ Intégrations :
 
 | Domaine | Cas ciblés |
 |---|---|
-| Géographie | Intersection totale, partielle, bordure, absence d'intersection, bbox TMS en EPSG:3857 et autres services en EPSG:4326 sans CRS explicite, CRS manquant pour TMS ou incompatible, coordonnées invalides, antiméridien, mondes répétés. |
+| Géographie | Intersection totale, partielle, bordure, absence d'intersection, bbox TMS en EPSG:3857 et autres services en EPSG:4326 sans CRS explicite, CRS manquant pour TMS ou incompatible, coordonnées invalides, bbox traversant l'antiméridien refusée. |
 | Alignement CatalogPreview | Formats de bbox et conventions de bordure compatibles ; intersection partielle sans centre de vue dans la couverture ; différences de CRS, de normalisation et de décision sur couverture inconnue documentées. |
 | Composition | Recherche puis activation ; activation puis recherche ; réinitialisation indépendante ; ensemble vide ; ordre de pertinence existant conservé. |
 | Rendu | Résultats identiques dans `none` et `on-demand` ; ouverture tardive d'une section ; compteurs et message vide ; `clusterize` refusé explicitement sans modification du catalogue ni événement de disponibilité. |
@@ -918,7 +916,8 @@ Pour la validation, utiliser les commandes existantes :
 ## 10. Synthèse
 
 La solution est un contrôle `CatalogExtentFilter` autonome, associé au
-catalogue comme `CatalogPreview`, sans ajout de hooks ou de méthodes à `Catalog`.
+catalogue comme `CatalogPreview`, sans hook dans `Catalog` : seul l'accesseur
+public `getContentContainer()` y est ajouté.
 Il gère lui-même l'interface, le calcul géographique et l'adaptation du rendu.
 
 Cette indépendance du code du catalogue s'échange contre une dépendance du

@@ -105,7 +105,7 @@ const plural = (count, singular, pluralForm) => `${count} ${count > 1 ? pluralFo
  *   au redimensionnement (`change:size`) et au remplacement de la vue (`change:view`).
  *
  * Le Catalogue ne connaît pas ce contrôle : l'adaptation de son rendu dépend de ses
- * structures internes (`layersList`, `contentCatalogContainer`, attributs des lignes,
+ * structures internes (`layersList`, attributs des lignes,
  * `dataOnDemand`), vérifiées à l'exécution. Les modes d'optimisation `none` et `on-demand`
  * sont pris en charge ; `clusterize` est signalé comme incompatible, sans aucun filtrage.
  *
@@ -149,18 +149,21 @@ class CatalogExtentFilter extends Control {
         // Le Catalogue doit exister : on attend l'instance du contrôle, pas une classe, un id ou un sélecteur.
         const catalog = options.catalog;
         if (!catalog || typeof catalog.on !== "function" || typeof catalog.un !== "function"
-            || typeof catalog.getMap !== "function") {
+            || typeof catalog.getMap !== "function" || typeof catalog.getContentContainer !== "function") {
             throw new TypeError(
                 "CatalogExtentFilter: l'option \"catalog\" doit être une instance de ol.control.Catalog, "
                 + "à créer avant CatalogExtentFilter"
             );
         }
 
+        super(options);
+
         const uid = options.id || SelectorID.generate();
         const label = typeof options.label === "string" && options.label.trim() ? options.label : DEFAULT_LABEL;
-        const dom = CatalogExtentFilterDOM._createExtentFilterElement(uid, label);
+        const dom = this._createExtentFilterElement(uid, label);
 
-        super({ element : dom.container });
+        // ajout du container
+        (this.element) ? this.element.appendChild(dom.container) : this.element = dom.container;
 
         /**
          * Nom de la classe (heritage)
@@ -209,15 +212,13 @@ class CatalogExtentFilter extends Control {
         // ---------------------------------------------------------------- écouteurs
 
         /** @private */
-        this._controlsListenerKeys = [];
-        /** @private */
         this._mapListenerKeys = [];
         /** @private */
         this._layersListenerKeys = [];
         /** @private */
         this._observer = null;
         /** @private */
-        this._selectionTimer = null;
+        this._layersChangeTimer = null;
         // chargement du catalogue : couches et couvertures à préparer de nouveau
         this._onCatalogLoaded = () => {
             this._catalogLayersSource = null;
@@ -296,7 +297,7 @@ class CatalogExtentFilter extends Control {
         this._detach();
         super.setMap(map);
         if (map) {
-            this._attach(map);
+            this._attach();
         }
     }
 
@@ -315,27 +316,14 @@ class CatalogExtentFilter extends Control {
     // ################################################################### //
 
     /**
-     * @param {ol.Map} map - carte
+     * Ajout à la carte. Le Catalogue doit déjà être sur cette carte, et y rester
+     * jusqu'au retrait de ce contrôle : ses ajouts et retraits ne sont pas suivis.
      * @private
      */
-    _attach (map) {
+    _attach () {
         this._attached = true;
         this._insertElement();
         this._catalog.on(CATALOG_LOADED, this._onCatalogLoaded);
-
-        // le catalogue peut être ajouté, retiré ou déplacé sur une autre carte
-        const controls = map.getControls && map.getControls();
-        if (controls && typeof controls.on === "function") {
-            const onControlsChange = (e) => {
-                if (e.element === this._catalog) {
-                    this._scheduleSelectionRefresh();
-                }
-            };
-            this._controlsListenerKeys = [
-                controls.on("add", onControlsChange),
-                controls.on("remove", onControlsChange)
-            ];
-        }
 
         // branchement tardif : le catalogue est peut-être déjà chargé
         this._refreshAllowedLayersId();
@@ -346,14 +334,12 @@ class CatalogExtentFilter extends Control {
         if (!this._attached) {
             return;
         }
-        clearTimeout(this._selectionTimer);
-        this._selectionTimer = null;
+        clearTimeout(this._layersChangeTimer);
+        this._layersChangeTimer = null;
         if (this._observer) {
             this._observer.disconnect();
             this._observer = null;
         }
-        unByKey(this._controlsListenerKeys);
-        this._controlsListenerKeys = [];
         this._catalog.un(CATALOG_LOADED, this._onCatalogLoaded);
 
         if (this._initialized) {
@@ -378,7 +364,7 @@ class CatalogExtentFilter extends Control {
      * @private
      */
     _insertElement () {
-        const container = this._catalog.contentCatalogContainer;
+        const container = this._catalog.getContentContainer();
         if (!isElement(container)) {
             return;
         }
@@ -418,7 +404,7 @@ class CatalogExtentFilter extends Control {
     _refreshAllowedLayersId () {
         const unavailable = this._unavailableStatus();
         if (unavailable) {
-            this._withdrawContribution();
+            this._clearFilter();
             this._setStatus(unavailable);
             return;
         }
@@ -497,7 +483,7 @@ class CatalogExtentFilter extends Control {
         if (!SUPPORTED_MODES.includes(mode)) {
             return `Filtre par zone indisponible : l'optimisation « ${mode} » du catalogue n'est pas prise en charge.`;
         }
-        const structureOk = isElement(catalog.contentCatalogContainer)
+        const structureOk = isElement(this._catalog.getContentContainer())
             && (catalog.layersList === undefined || (catalog.layersList !== null && typeof catalog.layersList === "object"))
             && (mode !== "on-demand" || (catalog.dataOnDemand !== null && typeof catalog.dataOnDemand === "object"));
         if (!structureOk) {
@@ -568,7 +554,7 @@ class CatalogExtentFilter extends Control {
      */
     _fail (error) {
         logger.error("CatalogExtentFilter: filtrage par zone indisponible", error);
-        this._withdrawContribution();
+        this._clearFilter();
         this._setStatus("error");
     }
 
@@ -610,7 +596,7 @@ class CatalogExtentFilter extends Control {
             map.on("change:view", refresh),
             map.on("change:layergroup", () => {
                 this._listenLayers();
-                this._scheduleSelectionRefresh();
+                this._refreshAfterLayersChange();
             })
         ];
         this._listenLayers();
@@ -623,11 +609,13 @@ class CatalogExtentFilter extends Control {
     _listenLayers () {
         unByKey(this._layersListenerKeys);
         this._layersListenerKeys = [];
+        // FIXME pourquoi ne pas écouter directement les événements 
+        // sur le catalogue plutôt que sur la liste de couches ?
         const layers = this.getMap() && this.getMap().getLayers();
         if (layers && typeof layers.on === "function") {
             this._layersListenerKeys = [
-                layers.on("add", () => this._scheduleSelectionRefresh()),
-                layers.on("remove", () => this._scheduleSelectionRefresh())
+                layers.on("add", () => this._refreshAfterLayersChange()),
+                layers.on("remove", () => this._refreshAfterLayersChange())
             ];
         }
     }
@@ -641,15 +629,19 @@ class CatalogExtentFilter extends Control {
     }
 
     /**
-     * Regroupe les notifications et actualise après les écouteurs synchrones du catalogue.
+     * Actualise le filtre après l'ajout ou le retrait de couches sur la carte (sélection).
+     *
+     * L'actualisation est différée (`setTimeout` 0) : le catalogue met d'abord à jour
+     * ses cases dans ses propres écouteurs, et plusieurs ajouts ou retraits rapprochés
+     * ne déclenchent qu'une seule actualisation.
      * @private
      */
-    _scheduleSelectionRefresh () {
-        if (!this._attached || this._selectionTimer !== null) {
+    _refreshAfterLayersChange () {
+        if (!this._attached || this._layersChangeTimer !== null) {
             return;
         }
-        this._selectionTimer = setTimeout(() => {
-            this._selectionTimer = null;
+        this._layersChangeTimer = setTimeout(() => {
+            this._layersChangeTimer = null;
             this._refreshAllowedLayersId();
         }, 0);
     }
@@ -664,13 +656,19 @@ class CatalogExtentFilter extends Control {
      */
     _prepareData () {
         const list = this._catalog.layersList;
+        // si la liste des couches n'a pas changé, on ne fait rien
         if (list === this._catalogLayersSource) {
             return;
         }
+        // obtention des couches du catalogue sous forme de tableau d'objets { id, layer }
+        // id : identifiant de la couche dans le catalogue ex. "name:service"
+        // layer : objet représentant la couche
         this._catalogLayers = Object.entries(list)
             .filter(([, layer]) => layer && typeof layer === "object")
             .map(([id, layer]) => ({ id, layer }));
-        // correspondance avec les lignes du DOM (attribut `data-layer` = "name:service")
+        
+        // regroupement des couches par clé unique (keyOf(layer)) 
+        // pour faciliter la recherche ultérieure
         this._layersByKey = new Map();
         for (const entry of this._catalogLayers) {
             const key = keyOf(entry.layer);
@@ -679,6 +677,9 @@ class CatalogExtentFilter extends Control {
             }
             this._layersByKey.get(key).push(entry);
         }
+
+        // préparation des couvertures pour chaque couche
+        // retourne un objet Map avec les couvertures par identifiant de couche
         this._coveragesByLayerId = prepareCoverages(this._catalogLayers, (id, code, message) => {
             const warning = `${id}|${code}`;
             if (!this._warnings.has(warning)) {
@@ -686,6 +687,7 @@ class CatalogExtentFilter extends Control {
                 logger.warn(`CatalogExtentFilter: couverture inconnue pour la couche ${id} (${code}) : ${message}`);
             }
         });
+
         this._catalogLayersSource = list;
         this._needsRender = true;
     }
@@ -697,25 +699,25 @@ class CatalogExtentFilter extends Control {
      * @private
      */
     _applyFilter () {
-        const viewExtents = this._requestedActive ? this._readViewExtents() : null;
-        if (!viewExtents) {
+        const viewExtent = this._requestedActive ? this._readViewExtent() : null;
+        if (!viewExtent) {
             // filtre non demandé, ou vue inexploitable : aucun résultat obsolète n'est conservé
             this._allowedLayersId = null;
-            this._showContribution(new Set(), new Set());
+            this._renderIfChanged(new Set(), new Set());
             return this._requestedActive ? "suspended" : "inactive";
         }
 
         const selectedLayersId = this._readSelectedLayersId();
         const allowedLayersId = collectAllowedLayersId(
-            this._catalogLayers, viewExtents, this._coveragesByLayerId, selectedLayersId
+            this._catalogLayers, viewExtent, this._coveragesByLayerId, selectedLayersId
         );
         const outsideLayersId = collectSelectedOutsideExtentLayersId(
-            this._catalogLayers, viewExtents, this._coveragesByLayerId, selectedLayersId
+            this._catalogLayers, viewExtent, this._coveragesByLayerId, selectedLayersId
         );
         const hiddenLayersId = new Set(
             this._catalogLayers.map(({ id }) => id).filter((id) => !allowedLayersId.has(id))
         );
-        this._showContribution(hiddenLayersId, outsideLayersId);
+        this._renderIfChanged(hiddenLayersId, outsideLayersId);
         // mémorisation seulement après application réussie
         this._allowedLayersId = allowedLayersId;
         return "applied";
@@ -724,10 +726,10 @@ class CatalogExtentFilter extends Control {
     /**
      * Emprise de la vue normalisée en EPSG:4326.
      *
-     * @returns {Array<Array<Number>>|null} emprises de la vue, ou null si la vue est inexploitable
+     * @returns {Array<Number>|null} emprise de la vue, ou null si la vue est inexploitable
      * @private
      */
-    _readViewExtents () {
+    _readViewExtent () {
         const map = this.getMap();
         const view = map.getView();
         const size = map.getSize();
@@ -766,14 +768,14 @@ class CatalogExtentFilter extends Control {
     }
 
     /**
-     * Affiche les couches masquées et grisées. Le rendu est évité si le résultat
-     * est inchangé, sauf s'il est réclamé (`_needsRender`).
+     * Mémorise les couches à masquer et à griser, puis redessine les lignes du catalogue
+     * seulement si ces ensembles ont changé (ou si `_needsRender` l'exige).
      *
      * @param {Set<String>} hiddenLayersId - couches à masquer
      * @param {Set<String>} outsideLayersId - couches sélectionnées hors emprise à griser
      * @private
      */
-    _showContribution (hiddenLayersId, outsideLayersId) {
+    _renderIfChanged (hiddenLayersId, outsideLayersId) {
         if (!this._needsRender
             && sameSet(hiddenLayersId, this._hiddenLayersId)
             && sameSet(outsideLayersId, this._selectedOutsideExtentLayersId)) {
@@ -787,17 +789,18 @@ class CatalogExtentFilter extends Control {
     }
 
     /**
-     * Retire le masquage et le grisé, et invalide le résultat mémorisé.
-     * Une erreur de rendu est signalée sans être propagée.
+     * Annule l'effet du filtre sur le catalogue : plus aucune ligne masquée ni grisée,
+     * et plus de résultat mémorisé. Utilisé quand le filtre ne peut pas s'appliquer
+     * (catalogue indisponible, erreur). Une erreur de rendu est signalée sans être propagée.
      * @private
      */
-    _withdrawContribution () {
+    _clearFilter () {
         this._allowedLayersId = null;
         if (!this._initialized) {
             return;
         }
         try {
-            this._showContribution(new Set(), new Set());
+            this._renderIfChanged(new Set(), new Set());
         } catch (e) {
             logger.error("CatalogExtentFilter: échec du retrait du filtrage", e);
         }
@@ -815,7 +818,7 @@ class CatalogExtentFilter extends Control {
      */
     _renderRoots () {
         const catalog = this._catalog;
-        const roots = [catalog.contentCatalogContainer];
+        const roots = [this._catalog.getContentContainer()];
         if ((catalog.options || {}).optimisation === "on-demand" && catalog.dataOnDemand) {
             for (const data of Object.values(catalog.dataOnDemand)) {
                 if (!data) {
@@ -930,7 +933,7 @@ class CatalogExtentFilter extends Control {
     _updateSectionCounters () {
         const catalog = this._catalog;
         const onDemand = (catalog.options || {}).optimisation === "on-demand";
-        const sections = Array.from(catalog.contentCatalogContainer.querySelectorAll("section[data-category][data-id]"));
+        const sections = Array.from(this._catalog.getContentContainer().querySelectorAll("section[data-category][data-id]"));
         const fullByCategory = new Map();
         for (const section of sections) {
             if (section.classList.contains("catalog-section-full")) {
@@ -984,7 +987,7 @@ class CatalogExtentFilter extends Control {
             return;
         }
         this._observer = new MutationObserver((records) => this._onMutations(records));
-        this._observer.observe(this._catalog.contentCatalogContainer, {
+        this._observer.observe(this._catalog.getContentContainer(), {
             childList : true,
             subtree : true,
             attributes : true,
@@ -1078,7 +1081,7 @@ class CatalogExtentFilter extends Control {
         if (!this._catalogLayers.some(({ layer }) => layer.hidden === true)) {
             return;
         }
-        const container = catalog.contentCatalogContainer;
+        const container = this._catalog.getContentContainer();
         const inputs = ["catalog-input-search-specific", "catalog-input-search-global"]
             .map((id) => container.querySelector(`[id="${id}"]`))
             .filter((input) => input && typeof input.value === "string" && input.value.trim());

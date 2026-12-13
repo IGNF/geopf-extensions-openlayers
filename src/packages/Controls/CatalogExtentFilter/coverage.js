@@ -17,7 +17,9 @@ import {
  * Différences assumées avec l'aperçu :
  * - le CRS par défaut `EPSG:4326` ne vaut que pour les services autres que TMS ;
  *   une couche TMS doit déclarer `EPSG:3857` ;
- * - une emprise qui traverse l'antiméridien (`left > right`) est découpée avant validation ;
+ * - aucune emprise déclarée ne traverse l'antiméridien (cf. statistiques de la
+ *   spécification) : une bbox avec `left > right` est invalide ;
+ * - la vue est limitée à un seul monde : ni antiméridien, ni monde répété ;
  * - les transformations échantillonnent les bords de l'emprise ;
  * - une couverture absente ou invalide est « inconnue » : la couche reste proposée.
  *
@@ -154,8 +156,8 @@ const readSourceBbox = (bbox) => {
     if (![left, bottom, right, top].every(isNum)) {
         throw new CoverageError("invalid-bbox", "coordonnées de bbox non numériques");
     }
-    if (bottom >= top || left === right) {
-        throw new CoverageError("invalid-bbox", "bbox vide ou inversée verticalement");
+    if (left >= right || bottom >= top) {
+        throw new CoverageError("invalid-bbox", "bbox vide ou inversée");
     }
     return { left, bottom, right, top };
 };
@@ -186,28 +188,10 @@ const resolveSourceCrs = (service, crs) => {
 };
 
 /**
- * Découpe une emprise qui traverse la limite du monde (`left > right`).
- *
- * @param {Object} b - emprise {left,bottom,right,top}
- * @param {Number} minX - abscisse minimale du monde
- * @param {Number} maxX - abscisse maximale du monde
- * @returns {Array<Object>} une ou deux emprises ordinaires
- */
-const splitAtWorldLimit = (b, minX, maxX) => {
-    if (b.left <= b.right) {
-        return [b];
-    }
-    return [
-        { left : b.left, bottom : b.bottom, right : maxX, top : b.top },
-        { left : minX, bottom : b.bottom, right : b.right, top : b.top }
-    ].filter((piece) => piece.left < piece.right);
-};
-
-/**
- * Normalise la couverture déclarée d'une couche du catalogue en emprises EPSG:4326.
+ * Normalise la couverture déclarée d'une couche du catalogue en emprise EPSG:4326.
  *
  * - couverture absente : `{ status : "unknown", reason : "absent" }` ;
- * - couverture exploitable : `{ status : "known", extents : [[left, bottom, right, top], ...] }`.
+ * - couverture exploitable : `{ status : "known", extent : [left, bottom, right, top] }`.
  *
  * @param {Object} layer - configuration de la couche (globalConstraint, service)
  * @returns {Object} couverture normalisée
@@ -218,34 +202,21 @@ const normalizeCoverage = (layer) => {
     if (!constraint || constraint.bbox === undefined || constraint.bbox === null) {
         return { status : "unknown", reason : "absent" };
     }
-    const source = readSourceBbox(constraint.bbox);
+    let extent = toExtent(readSourceBbox(constraint.bbox));
     const crs = resolveSourceCrs(layer.service, constraint.crs);
-
-    let pieces;
-    if (crs === GEOGRAPHIC_CRS) {
-        pieces = splitAtWorldLimit(source, -180, 180);
-    } else {
+    if (crs !== GEOGRAPHIC_CRS) {
         // on souhaite une emprise géographique en EPSG:4326
         const projection = getProjection(crs);
-        const worldExtent = projection && projection.getExtent();
-        if (!worldExtent || !getTransform(projection, GEOGRAPHIC_CRS)) {
+        if (!projection || !getTransform(projection, GEOGRAPHIC_CRS)) {
             throw new CoverageError("transform-unavailable", `Impossible de convertir l'emprise de ${crs} vers ${GEOGRAPHIC_CRS}`);
         }
-        pieces = splitAtWorldLimit(source, worldExtent[0], worldExtent[2])
-            .map((piece) => fromExtent(transformExtent(toExtent(piece), projection, GEOGRAPHIC_CRS, EDGE_STOPS)));
+        extent = transformExtent(extent, projection, GEOGRAPHIC_CRS, EDGE_STOPS);
     }
-
-    const extents = pieces.map((piece) => {
-        const bbox = validBbox(snapBbox(piece));
-        if (!bbox) {
-            throw new CoverageError("out-of-bounds", "bbox hors des bornes géographiques après normalisation");
-        }
-        return toExtent(bbox);
-    });
-    if (!extents.length) {
-        throw new CoverageError("invalid-bbox", "bbox vide après découpage");
+    const bbox = validBbox(snapBbox(fromExtent(extent)));
+    if (!bbox) {
+        throw new CoverageError("out-of-bounds", "bbox hors des bornes géographiques après normalisation");
     }
-    return { status : "known", extents };
+    return { status : "known", extent : toExtent(bbox) };
 };
 
 /**
@@ -276,40 +247,16 @@ const prepareCoverages = (catalogLayers, onInvalid) => {
 };
 
 /**
- * Ramène une emprise dans le monde de référence d'une projection qui boucle horizontalement,
- * en la découpant si elle franchit la limite du monde.
+ * Convertit l'emprise de la vue (rectangle englobant, y compris carte tournée)
+ * en une emprise EPSG:4326 comprise dans [-180, -90, 180, 90].
  *
- * @param {Array<Number>} extent - emprise dans la projection
- * @param {Number} minX - abscisse minimale du monde
- * @param {Number} maxX - abscisse maximale du monde
- * @returns {Array<Array<Number>>} une ou deux emprises dans le monde de référence
- */
-const wrapExtentX = (extent, minX, maxX) => {
-    const [left, bottom, right, top] = extent;
-    const width = maxX - minX;
-    if (right - left >= width) {
-        return [[minX, bottom, maxX, top]];
-    }
-    const shift = Math.floor((left - minX) / width) * width;
-    const wrappedLeft = left - shift;
-    const wrappedRight = right - shift;
-    if (wrappedRight <= maxX) {
-        return [[wrappedLeft, bottom, wrappedRight, top]];
-    }
-    return [
-        [wrappedLeft, bottom, maxX, top],
-        [minX, bottom, wrappedRight - width, top]
-    ];
-};
-
-/**
- * Normalise l'emprise de la vue (rectangle englobant, y compris carte tournée)
- * en une ou plusieurs emprises EPSG:4326 comprises dans [-180, -90, 180, 90].
- * Les mondes répétés et le passage de l'antiméridien sont découpés ou translatés.
+ * La vue d'OpenLayers est limitée à un seul monde (`multiWorld: false` par défaut) :
+ * elle ne traverse pas l'antiméridien et n'affiche pas de monde répété. Le léger
+ * débordement possible (arrondis, carte tournée) est ramené aux bornes géographiques.
  *
  * @param {Array<Number>} extent - emprise de la vue dans sa projection
  * @param {Object|String} projection - projection de la vue
- * @returns {Array<Array<Number>>} emprises géographiques de la vue
+ * @returns {Array<Number>} emprise géographique de la vue
  * @throws {CoverageError} emprise ou projection inexploitable
  */
 const normalizeViewExtent = (extent, projection) => {
@@ -322,55 +269,40 @@ const normalizeViewExtent = (extent, projection) => {
         throw new CoverageError("transform-unavailable", "projection de la vue inconnue");
     }
     const geographic = getProjection(GEOGRAPHIC_CRS);
-    const worldExtent = viewProjection.getExtent();
-    const pieces = viewProjection.canWrapX() && worldExtent
-        ? wrapExtentX(extent, worldExtent[0], worldExtent[2])
-        : [extent];
-
-    let toGeographic = (piece) => piece;
+    let geographicExtent = extent;
     if (!equivalent(viewProjection, geographic)) {
         if (!getTransform(viewProjection, geographic)) {
             throw new CoverageError("transform-unavailable",
                 `Impossible de convertir l'emprise de ${viewProjection.getCode()} vers ${GEOGRAPHIC_CRS}`);
         }
-        toGeographic = (piece) => transformExtent(piece, viewProjection, geographic, EDGE_STOPS);
+        geographicExtent = transformExtent(extent, viewProjection, geographic, EDGE_STOPS);
     }
 
-    const extents = [];
-    for (const piece of pieces) {
-        const [left, bottom, right, top] = toGeographic(piece);
-        const clamped = [
-            Math.max(-180, snap(left, 180)),
-            Math.max(-90, snap(bottom, 90)),
-            Math.min(180, snap(right, 180)),
-            Math.min(90, snap(top, 90))
-        ];
-        if (!clamped.every(isNum)) {
-            throw new CoverageError("invalid-view", "emprise de vue non transformable");
-        }
-        if (clamped[0] <= clamped[2] && clamped[1] <= clamped[3]) {
-            extents.push(clamped);
-        }
+    const [left, bottom, right, top] = geographicExtent;
+    const clamped = [
+        Math.max(-180, snap(left, 180)),
+        Math.max(-90, snap(bottom, 90)),
+        Math.min(180, snap(right, 180)),
+        Math.min(90, snap(top, 90))
+    ];
+    if (!clamped.every(isNum)) {
+        throw new CoverageError("invalid-view", "emprise de vue non transformable");
     }
-    if (!extents.length) {
+    if (clamped[0] > clamped[2] || clamped[1] > clamped[3]) {
         throw new CoverageError("invalid-view", "emprise de vue hors des bornes géographiques");
     }
-    return extents;
+    return clamped;
 };
 
 /**
- * Teste si une couverture connue intersecte l'une des emprises de la vue
+ * Teste si une couverture connue intersecte l'emprise de la vue
  * (intersection partielle et contact de bordure inclus).
  *
- * @param {Array<Array<Number>>} currentViewExtents - emprises de la vue
- * @param {Object} coverage - couverture connue { extents }
+ * @param {Array<Number>} currentViewExtent - emprise de la vue
+ * @param {Object} coverage - couverture connue { extent }
  * @returns {Boolean} intersection
  */
-const intersectsView = (currentViewExtents, coverage) => {
-    return currentViewExtents.some((viewExtent) => {
-        return coverage.extents.some((coverageExtent) => intersects(viewExtent, coverageExtent));
-    });
-};
+const intersectsView = (currentViewExtent, coverage) => intersects(currentViewExtent, coverage.extent);
 
 /**
  * Retourne la couverture préparée d'une couche.
@@ -393,12 +325,12 @@ const coverageOf = (coveragesByLayerId, id) => {
  * la vue, couches à couverture inconnue et couches sélectionnées.
  *
  * @param {Array<Object>} catalogLayers - entrées { id, layer }
- * @param {Array<Array<Number>>} currentViewExtents - emprises de la vue (EPSG:4326)
+ * @param {Array<Number>} currentViewExtent - emprise de la vue (EPSG:4326)
  * @param {Map<String, Object>} coveragesByLayerId - couvertures normalisées
  * @param {Set<String>} selectedLayersId - couches du catalogue présentes sur la carte
  * @returns {Set<String>} identifiants autorisés
  */
-const collectAllowedLayersId = (catalogLayers, currentViewExtents, coveragesByLayerId, selectedLayersId) => {
+const collectAllowedLayersId = (catalogLayers, currentViewExtent, coveragesByLayerId, selectedLayersId) => {
     const allowedLayersId = new Set();
     for (const { id } of catalogLayers) {
         const layerCoverage = coverageOf(coveragesByLayerId, id);
@@ -406,7 +338,7 @@ const collectAllowedLayersId = (catalogLayers, currentViewExtents, coveragesByLa
             allowedLayersId.add(id);
             continue;
         }
-        if (intersectsView(currentViewExtents, layerCoverage)) {
+        if (intersectsView(currentViewExtent, layerCoverage)) {
             allowedLayersId.add(id);
         }
     }
@@ -418,19 +350,19 @@ const collectAllowedLayersId = (catalogLayers, currentViewExtents, coveragesByLa
  * Une couverture inconnue n'est jamais présentée comme hors emprise.
  *
  * @param {Array<Object>} catalogLayers - entrées { id, layer }
- * @param {Array<Array<Number>>} currentViewExtents - emprises de la vue (EPSG:4326)
+ * @param {Array<Number>} currentViewExtent - emprise de la vue (EPSG:4326)
  * @param {Map<String, Object>} coveragesByLayerId - couvertures normalisées
  * @param {Set<String>} selectedLayersId - couches du catalogue présentes sur la carte
  * @returns {Set<String>} identifiants à griser
  */
-const collectSelectedOutsideExtentLayersId = (catalogLayers, currentViewExtents, coveragesByLayerId, selectedLayersId) => {
+const collectSelectedOutsideExtentLayersId = (catalogLayers, currentViewExtent, coveragesByLayerId, selectedLayersId) => {
     const outsideLayersId = new Set();
     for (const { id } of catalogLayers) {
         if (!selectedLayersId.has(id)) {
             continue;
         }
         const layerCoverage = coverageOf(coveragesByLayerId, id);
-        if (layerCoverage.status === "known" && !intersectsView(currentViewExtents, layerCoverage)) {
+        if (layerCoverage.status === "known" && !intersectsView(currentViewExtent, layerCoverage)) {
             outsideLayersId.add(id);
         }
     }
@@ -463,7 +395,6 @@ export {
     toExtent,
     normalizeCoverage,
     prepareCoverages,
-    wrapExtentX,
     normalizeViewExtent,
     intersectsView,
     collectAllowedLayersId,
