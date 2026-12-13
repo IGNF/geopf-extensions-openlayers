@@ -8,7 +8,6 @@ Consignes pour créer un nouveau widget (contrôle OpenLayers) dans `src/package
 |---|---|
 | Widget avec un formulaire de saisie | [snippets/widgets/Controls/WidgetForm/](../../snippets/widgets/Controls/WidgetForm/) et [snippets/widgets/CSS/WidgetForm/](../../snippets/widgets/CSS/WidgetForm/) |
 | Widget avec une liste d'entrées | [snippets/widgets/Controls/WidgetEntries/](../../snippets/widgets/Controls/WidgetEntries/) et [snippets/widgets/CSS/WidgetEntries/](../../snippets/widgets/CSS/WidgetEntries/) |
-| Groupe de cases, de boutons radio ou d'onglets | [snippets/fragments/](../../snippets/fragments/) (`grp-checkbox`, `grp-radio`, `grp-tab`) |
 | Extension d'un autre contrôle (reçoit une instance, ex. le Catalogue) | [CatalogPreview](../../src/packages/Controls/CatalogPreview/) ou [CatalogExtentFilter](../../src/packages/Controls/CatalogExtentFilter/) |
 
 Copier le modèle, puis renommer `Widget` et `widget` partout : noms de fichiers (`widget.js` → `<Widget>.js`, `widgetDOM.js` → `<Widget>DOM.js`, `GPFwidget.css` → `GPF<widget>.css`…), classes, imports, identifiants DOM, logger et JSDoc.
