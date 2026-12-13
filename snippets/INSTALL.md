@@ -4,7 +4,7 @@
 
 `build/webpack/extend.themes.webpack.js`
 
-```json
+```js
 {
     "Classic" : [
         path.join(rootdir, "src", "packages", "CSS", "Controls/Widget", "GPFwidgetStyle.css")
@@ -19,11 +19,21 @@
 
 `build/webpack/modules.webpack.config.js`
 
-```json
+```js
 entry : {
     // Widgets
     "GpfExtOlWidget" : path.join(rootdir, "src", "packages", "Controls/Widget", "Widget.js"),
 }
+```
+
+* Déclarer le widget dans la liste des contrôles
+
+`build/webpack/controls.webpack.config.js`
+
+```js
+case "Widget":
+    // ras
+    break;
 ```
 
 * Ajouter l'entrée dans le bundle
@@ -69,14 +79,16 @@ pour les modules :
 
 * Ajouter la classe metier et le DOM du widget
 
-`src/packages/Controls`
-> On peut partir des templates !
-> Mais, il faut renommer `Widget` (fichier + contenu)
+`src/packages/Controls/<Widget>/<Widget>.js` et `<Widget>DOM.js`
+> On peut partir des templates (`snippets/widgets/Controls/WidgetForm` ou `WidgetEntries`) !
+> Mais, il faut renommer `Widget` / `widget` (fichiers + contenu) :
+> `widget.js` devient `<Widget>.js`, `widgetDOM.js` devient `<Widget>DOM.js`.
+> Ne pas renommer la ligne marquée `NE PAS RENOMMER` (import du mixin commun `../Widget`).
 
 * Ajouter la CSS du widget
 
-`src/packages/CSS/Controls`
-> On peut partir des templates !
-> Mais, il faut renommer `WidgetDOM` (fichier + contenu)
+`src/packages/CSS/Controls/<Widget>/`
+> On peut partir des templates (`snippets/widgets/CSS/WidgetForm` ou `WidgetEntries`) !
+> Mais, il faut renommer `widget` (fichiers + contenu) : `GPF<widget>.css`, `GPF<widget>Style.css`, `DSFR<widget>Style.css`.
 
 

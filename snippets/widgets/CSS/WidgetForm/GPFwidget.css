@@ -1,6 +1,13 @@
+/* Feuille commune, importée par le JS du widget. */
+
 div[id^=GPwidget-] {
     top: 0px;
     right: 0px;
+}
+
+/* option position : le panneau est positionné par rapport au bouton */
+.position > div[id^=GPwidget-] > dialog[id^=GPwidgetPanel] {
+    position: absolute;
 }
 
 /* Showing/hiding */
@@ -13,18 +20,12 @@ button[id^=GPshowWidgetPicto][aria-pressed="false"] + dialog {
 
 button[id^="GPshowWidgetPicto-"][aria-pressed="true"] + dialog {
     display: flex;
+    flex-direction: column;
     visibility: visible;
     opacity: 100%;
     width: 350px;
     height: initial;
-    /* max-height: inherit; */
-}
-
-dialog[id^="GPcatalogPanel-"] {
-    position: absolute;
-    left: 34px;
-    top: 0px;
-    height: inherit;
+    max-height: inherit;
 }
 
 form[id^=GPwidgetForm] {

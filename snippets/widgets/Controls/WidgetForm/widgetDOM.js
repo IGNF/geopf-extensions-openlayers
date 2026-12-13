@@ -1,26 +1,36 @@
-var title = "widget";
+/** Libellé du widget : nom accessible du bouton, titre et nom du panneau. */
+var title = "Widget";
 
 var WidgetDOM = {
 
     /**
-    * Add uuid to the tag ID
-    * @param {String} id - id selector
-    * @returns {String} uid - id selector with an unique id
-    */
+     * Add uuid to the tag ID
+     * @param {String} id - id selector
+     * @returns {String} uid - id selector with an unique id
+     */
     _addUID : function (id) {
         var uid = (this.uid) ? id + "-" + this.uid : id;
         return uid;
     },
 
     /**
+     * Titre du widget (en-tête du panneau)
+     *
+     * @returns {String} title
+     */
+    _getWidgetTitle : function () {
+        return title;
+    },
+
+    /**
      * Main container (DOM)
      *
-     * @returns {DOMElement} DOM element
+     * @returns {HTMLElement} DOM element
      */
     _createMainContainerElement : function () {
         var container = document.createElement("div");
         container.id = this._addUID("GPwidget");
-        container.className = "GPwidget gpf-widget gpf-mobile-fullscreen gpf-widget-button";
+        container.className = "GPwidget gpf-widget gpf-widget-button gpf-mobile-fullscreen";
         return container;
     },
 
@@ -29,35 +39,31 @@ var WidgetDOM = {
     // ################################################################### //
 
     /**
-     * Show Widget
+     * Show Widget : bouton d'ouverture du panneau (état porté par aria-pressed)
      *
-     * @returns {DOMElement} DOM element
+     * @returns {HTMLElement} DOM element
      */
     _createShowWidgetPictoElement : function () {
         var self = this;
 
         var button = document.createElement("button");
+        // INFO: Ajout d'une SPAN pour enlever des marges de 6px dans CHROMIUM (?!)
+        var span = document.createElement("span");
+        button.appendChild(span);
         button.id = this._addUID("GPshowWidgetPicto");
-        button.className = "GPshowOpen GPshowAdvancedToolPicto GPshowWidgetPicto gpf-btn gpf-btn-icon gpf-btn-icon-widget fr-btn";
-        button.title = `${title}`;
-        button.setAttribute("tabindex", "0");
+        button.className = "GPshowOpen GPshowAdvancedToolPicto GPshowWidgetPicto gpf-btn gpf-btn--tertiary gpf-btn-icon gpf-btn-icon-widget fr-btn fr-btn--tertiary";
+        // bouton icône : nom accessible explicite, repris dans title
+        button.setAttribute("aria-label", title);
+        button.title = title;
         button.setAttribute("aria-pressed", false);
         button.setAttribute("type", "button");
 
-        // Close all results and panels when minimizing the widget
-        if (button.addEventListener) {
-            button.addEventListener("click", function (e) {
-                var status = (e.target.ariaPressed === "true");
-                e.target.setAttribute("aria-pressed", !status);
-                self.onShowWidgetClick(e);
-            });
-        } else if (button.attachEvent) {
-            button.attachEvent("onclick", function (e) {
-                var status = (e.target.ariaPressed === "true");
-                e.target.setAttribute("aria-pressed", !status);
-                self.onShowWidgetClick(e);
-            });
-        }
+        button.addEventListener("click", function (e) {
+            // on lit le bouton lui-même : e.target peut être la span interne
+            var status = (button.getAttribute("aria-pressed") === "true");
+            button.setAttribute("aria-pressed", !status);
+            self.onShowWidgetClick(e);
+        });
 
         return button;
     },
@@ -68,83 +74,27 @@ var WidgetDOM = {
 
     /**
      * Create Container Panel
+     * L'en-tête (icône, titre, bouton de fermeture) est créé par PanelDOM._createPanelHeaderElement.
      *
-     * @returns {DOMElement} DOM element
+     * @returns {HTMLElement} DOM element
      */
     _createWidgetPanelElement : function () {
         var dialog = document.createElement("dialog");
         dialog.id = this._addUID("GPwidgetPanel");
         dialog.className = "GPpanel gpf-panel fr-modal";
-
+        dialog.setAttribute("aria-label", title);
         return dialog;
     },
 
-    _createWidgetPanelDivElement : function () {
-        var div = document.createElement("div");
-        div.className = "gpf-panel__body fr-modal__body";
-        return div;
-    },
-
-    /**
-     * Create Header Panel
-     *
-     * @returns {DOMElement} DOM element
-     */
-    _createWidgetPanelHeaderElement : function () {
-        var container = document.createElement("div");
-        container.className = "gpf-panel__header fr-modal__header";
-        return container;
-    },
-    _createWidgetPanelIconElement : function () {
-        var label = document.createElement("label");
-        label.className = "GPpanelIcon gpf-btn-header gpf-btn-icon-widget";
-        label.title = `${title}`;
-        return label;
-    },
-    _createWidgetPanelTitleElement : function () {
-        var div = document.createElement("div");
-        div.className = "gpf-panel__title fr-modal__title fr-pt-4w";
-        div.innerHTML = `${title}`;
-        return div;
-    },
-    _createWidgetPanelCloseElement : function () {
-        var self = this;
-
-        var btnClose = document.createElement("button");
-        btnClose.className = "gpf-btn gpf-btn-icon-close fr-btn--close fr-btn fr-btn--tertiary-no-outline fr-m-1w";
-        btnClose.title = "Fermer le panneau";
-
-        // Link panel close / visibility checkbox
-        if (btnClose.addEventListener) {
-            btnClose.addEventListener("click", function (e) {
-                document.getElementById(self._addUID("GPshowWidgetPicto")).click();
-                self.onCloseWidgetClick(e);
-            }, false);
-        } else if (btnClose.attachEvent) {
-            btnClose.attachEvent("onclick", function (e) {
-                document.getElementById(self._addUID("GPshowWidgetPicto")).click();
-                self.onCloseWidgetClick(e);
-            });
-        }
-
-        var span = document.createElement("span");
-        span.className = "GPelementHidden gpf-visible"; // afficher en dsfr
-        span.innerText = "Fermer";
-
-        btnClose.appendChild(span);
-
-        return btnClose;
-    },
-
     // ################################################################### //
-    // ####################### Methods for form ####################### //
+    // ####################### Methods for form ########################## //
     // ################################################################### //
-    
+
     /**
      * Create Form
      * see evenement !
      *
-     * @returns {DOMElement} DOM element
+     * @returns {HTMLElement} DOM element
      */
     _createWidgetPanelFormElement : function () {
         // contexte d'execution
@@ -152,7 +102,7 @@ var WidgetDOM = {
 
         var form = document.createElement("form");
         form.id = this._addUID("GPwidgetForm");
-        form.className = "GPform gpf-panel__content fr-modal__content";
+        form.className = "GPform gpf-panel__body fr-modal__body";
 
         form.addEventListener("submit", function (e) {
             e.preventDefault();
@@ -161,7 +111,7 @@ var WidgetDOM = {
         });
 
         return form;
-    },
+    }
 
 };
 

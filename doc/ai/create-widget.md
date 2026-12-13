@@ -11,7 +11,13 @@ Consignes pour créer un nouveau widget (contrôle OpenLayers) dans `src/package
 | Groupe de cases, de boutons radio ou d'onglets | [snippets/fragments/](../../snippets/fragments/) (`grp-checkbox`, `grp-radio`, `grp-tab`) |
 | Extension d'un autre contrôle (reçoit une instance, ex. le Catalogue) | [CatalogPreview](../../src/packages/Controls/CatalogPreview/) ou [CatalogExtentFilter](../../src/packages/Controls/CatalogExtentFilter/) |
 
-Copier le modèle, puis renommer `Widget` et `WidgetDOM` partout : noms de fichiers, classes, imports, identifiants DOM, logger et JSDoc. Corriger l'import CSS des modèles : il pointe vers `CSS/Controls/WidgetEntries/GPFWidget.css` (y compris dans `WidgetForm`), alors que le fichier s'appelle `GPFwidget.css`. Le chemin et la casse doivent correspondre exactement au dossier et au fichier du nouveau widget.
+Copier le modèle, puis renommer `Widget` et `widget` partout : noms de fichiers (`widget.js` → `<Widget>.js`, `widgetDOM.js` → `<Widget>DOM.js`, `GPFwidget.css` → `GPF<widget>.css`…), classes, imports, identifiants DOM, logger et JSDoc.
+
+Exception : la ligne marquée `NE PAS RENOMMER` importe le mixin commun `../Widget` (gestion des panneaux par PanelManager) ; son chemin doit rester tel quel. Le lint du projet ne signale pas une variable non définie (`no-undef` inactif) : une erreur de renommage n'apparaît qu'à l'exécution.
+
+Les modèles s'appuient sur les mixins communs des widgets :
+- `PanelDOM` (`../PanelDOM`) : en-tête de panneau (icône, titre, bouton de fermeture) avec `_createPanelHeaderElement` ;
+- `PanelManagerMixin` (`../Widget`) : `onPanelOpen()` / `onPanelClose()`, un seul panneau ouvert à la fois. Il retrouve le widget à partir de l'id DOM `GP<widget>-<nombre>` : l'option `id` doit donc être numérique.
 
 ## Emplacement et nommage
 
@@ -27,7 +33,9 @@ Copier le modèle, puis renommer `Widget` et `WidgetDOM` partout : noms de fichi
 
 ## Structure
 
-- La classe hérite de `Control` (`../Control`) et surcharge `setMap(map)` pour s'abonner à la carte à l'ajout et se désabonner au retrait (`setMap(null)`), sans doublon d'abonnements.
+- La classe hérite de `Control` (`../Control`) : appeler `super(options)` pour transmettre aussi `listable` et `description` (ControlList).
+- Elle surcharge `setMap(map)` pour s'abonner à la carte à l'ajout et se désabonner au retrait (`setMap(null)`), sans doublon d'abonnements, puis appliquer `position` et `gutter`.
+- API publique attendue : `getContainer()`, `getCollapsed()`, `setCollapsed(collapsed)` et l'événement `change:collapsed`.
 - Les méthodes de `<Widget>DOM.js` sont ajoutées au prototype (`Object.assign(<Widget>.prototype, <Widget>DOM)`).
 - Les options sont décrites par un `@typedef` ; la classe porte `@alias ol.control.<Widget>`.
 - Les identifiants DOM sont uniques par instance (`SelectorID.generate()`, `_addUID`).
