@@ -133,7 +133,7 @@ div[id^=GPisoResultsPanel] {
   padding: 15px;
 }
 
-div[id^=GPisoResultsNew]:hover {
+[id^=GPisoResultsNew]:hover {
   opacity: 1;
 }
 

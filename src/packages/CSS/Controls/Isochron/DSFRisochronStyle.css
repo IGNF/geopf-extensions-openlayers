@@ -7,10 +7,6 @@ dialog[id^="GPisochronPanel-"] {
   mask: url("img/isochrone.svg") center no-repeat;
 }
 
-.gpf-btn-icon-isocurve-reset {
-    background-position: -29px center;
-}
-
 [id^=GPisochronPanel-] p.gpf-label  {
   margin-top: 1rem;
   margin-bottom: 0.2rem;
@@ -47,8 +43,17 @@ dialog[id^="GPisochronPanel-"] {
   font-weight: bold;
 }
 
-/* Reset picto */
-button[id^=GPisoReset-], div[id^=GPisoResultsNew-] {
+/* Modifier le calcul */
+button[id^=GPisoResultsNew-] {
   min-width: 2.5em;
   height: 2.5rem;
+}
+
+/* Mode Mobile */
+
+@media (max-width: 576px) {
+  /* en mode pointage, le panneau prend la hauteur de son contenu pour laisser la carte accessible */
+  .gpf-mobile-fullscreen .gpf-mobile-form.GPisochronFormMini {
+    height: auto;
+  }
 }

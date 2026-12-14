@@ -122,6 +122,24 @@ var RouteDOM = {
      *
      * @returns {HTMLElement} DOM element
      */
+    /**
+     * Create the error message area of the form
+     *
+     * @returns {HTMLElement} DOM element
+     */
+    _createRouteMessagesElement : function () {
+        var group = document.createElement("div");
+        group.className = "GPMessagesGroup fr-messages-group";
+        group.setAttribute("aria-live", "polite");
+
+        var message = document.createElement("p");
+        message.id = this._addUID("GProuteMessage");
+        message.className = "fr-message fr-message--error GPelementHidden gpf-hidden";
+        group.appendChild(message);
+
+        return group;
+    },
+
     _createRoutePanelFooterElement : function () {
         var container = document.createElement("div");
         container.className = "GPpanelFooter gpf-panel__footer fr-modal__footer";
@@ -174,7 +192,6 @@ var RouteDOM = {
         var form = document.createElement("form");
         form.id = this._addUID("GProuteForm");
         form.className = "gpf-panel__content fr-modal__content";
-        form.setAttribute("onkeypress", "return event.keyCode != 13;"); // FIXME hack pour desactiver l'execution via 'enter' au clavier !
 
         form.addEventListener("submit", function (e) {
             logger.log(e);
@@ -189,10 +206,12 @@ var RouteDOM = {
             var startID = ID.index(start);
             var endID = ID.index(end);
 
+            self._hideRouteError();
             if ((document.getElementById(self._addUID("GPlocationOrigin_" + startID)).value === "" &&
                 document.getElementById(self._addUID("GPlocationOriginCoords_" + startID)).value === "") ||
                 (document.getElementById(self._addUID("GPlocationOrigin_" + endID)).value === "" &&
                     document.getElementById(self._addUID("GPlocationOriginCoords_" + endID)).value === "")) {
+                self._showRouteError("Veuillez indiquer un point de départ et un point d’arrivée.");
                 return false;
             }
 
@@ -328,7 +347,8 @@ var RouteDOM = {
         for (var i = 0; i < points.length; i++) {
             var tag = points[i].querySelector(":scope > [id^='GPlocationPoint_']").id;
             var id = ID.index(tag);
-            if (document.getElementById(this._addUID("GPlocationPoint_" + id)).className === "GPflexInput GPlocationStageFlexInput gpf-flex") {
+            // départ et arrivée portent aussi fr-input-wrap : on ne compare pas toute la classe
+            if (document.getElementById(this._addUID("GPlocationPoint_" + id)).classList.contains("GPlocationStageFlexInput")) {
                 var resultStage = document.createElement("div");
                 resultStage.className = "GProuteResultsStages fr-my-1w";
                 var resultStageLabel = document.createElement("span");
@@ -402,20 +422,17 @@ var RouteDOM = {
         divMode.appendChild(select);
         container.appendChild(divMode);
 
-        // en Classic, un bouton natif rend la commande utilisable au clavier
-        var divNew = document.createElement(checkDsfr() ? "div" : "button");
-        if (divNew.tagName === "BUTTON") {
-            divNew.type = "button";
-        }
-        divNew.id = this._addUID("GProuteResultsNew");
-        divNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary";
-        divNew.title = "Modifier le calcul";
-        divNew.addEventListener("click", function (e) {
-            document.getElementById(self._addUID("GProuteResultsPanel")).className = "GPelementHidden gpf-hidden";
-            document.getElementById(self._addUID("GProuteForm")).className = "gpf-panel__content fr-modal__content";
+        // bouton natif : la commande est utilisable au clavier
+        var buttonNew = document.createElement("button");
+        buttonNew.type = "button";
+        buttonNew.id = this._addUID("GProuteResultsNew");
+        buttonNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary";
+        buttonNew.title = "Modifier le calcul";
+        buttonNew.addEventListener("click", function (e) {
+            self._showRouteForm();
             self.onShowRouteResultsNewClick(e);
         });
-        container.appendChild(divNew);
+        container.appendChild(buttonNew);
 
         return container;
     },
@@ -475,7 +492,7 @@ var RouteDOM = {
         containerDuration.appendChild(labelDuration);
 
         var divDuration = document.createElement("div");
-        divDuration.id = this._addUID("GProuteResultsValueDist");
+        divDuration.id = this._addUID("GProuteResultsValueTime");
         divDuration.innerHTML = fconvert(duration);
         containerDuration.appendChild(divDuration);
 
@@ -584,11 +601,19 @@ var RouteDOM = {
             divIns.id = this._addUID("GProuteResultsDetailsInstruction_" + id);
             divIns.title = "distance : " + distance + " / " + "temps : " + fconvert(durationCumul);
             divIns.innerHTML = o.instruction;
+            // au clavier, le focus met en évidence le tronçon comme le survol
+            divIns.tabIndex = 0;
 
             divIns.addEventListener("mouseover", function (e) {
                 context.onRouteResultsDetailsMouseOver(e);
             });
             divIns.addEventListener("mouseout", function (e) {
+                context.onRouteResultsDetailsMouseOut(e);
+            });
+            divIns.addEventListener("focus", function (e) {
+                context.onRouteResultsDetailsMouseOver(e);
+            });
+            divIns.addEventListener("blur", function (e) {
                 context.onRouteResultsDetailsMouseOut(e);
             });
             divIns.addEventListener("click", function (e) {
@@ -1087,6 +1112,9 @@ var RouteDOM = {
 
         var button = document.createElement("button");
         button.id = this._addUID("GPshowRouteExclusionsPicto");
+        // sinon, Entrée dans un champ du formulaire active ce bouton au lieu de lancer le calcul
+        // (même masqué en DSFR, il reste le premier bouton de soumission du formulaire)
+        button.type = "button";
         var hidden = "";
         if (checkDsfr()) {
             hidden = "GPelementHidden gpf-hidden";

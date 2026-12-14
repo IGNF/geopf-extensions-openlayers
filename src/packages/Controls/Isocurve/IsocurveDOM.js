@@ -145,20 +145,17 @@ var IsoDOM = {
         container.id = this._addUID("GPisoResultsPanel");
         container.className = "GPelementHidden gpf-hidden";
 
-        // en Classic, un bouton natif rend la commande utilisable au clavier
-        var divNew = document.createElement(checkDsfr() ? "div" : "button");
-        if (divNew.tagName === "BUTTON") {
-            divNew.type = "button";
-        }
-        divNew.id = this._addUID("GPisoResultsNew");
-        divNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary fr-m-2w";
-        divNew.title = "Modifier le calcul";
-        divNew.addEventListener("click", function (e) {
-            document.getElementById(self._addUID("GPisoResultsPanel")).className = "GPelementHidden gpf-hidden";
-            document.getElementById(self._addUID("GPisochronForm")).className = "gpf-panel__content fr-modal__content";
+        // bouton natif : la commande est utilisable au clavier
+        var buttonNew = document.createElement("button");
+        buttonNew.type = "button";
+        buttonNew.id = this._addUID("GPisoResultsNew");
+        buttonNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary fr-m-2w";
+        buttonNew.title = "Modifier le calcul";
+        buttonNew.addEventListener("click", function (e) {
+            self._showIsoForm();
             self.onShowIsoResultsNewClick(e);
         });
-        container.appendChild(divNew);
+        container.appendChild(buttonNew);
         
         return container;
     },
@@ -343,6 +340,24 @@ var IsoDOM = {
      *
      * @returns {HTMLElement} DOM element
      */
+    /**
+     * Create the error message area of the form
+     *
+     * @returns {HTMLElement} DOM element
+     */
+    _createIsoMessagesElement : function () {
+        var group = document.createElement("div");
+        group.className = "GPMessagesGroup fr-messages-group";
+        group.setAttribute("aria-live", "polite");
+
+        var message = document.createElement("p");
+        message.id = this._addUID("GPisochronMessage");
+        message.className = "fr-message fr-message--error GPelementHidden gpf-hidden";
+        group.appendChild(message);
+
+        return group;
+    },
+
     _createIsoPanelFooterElement : function () {
         var container = document.createElement("div");
         container.className = "GPpanelFooter gpf-panel__footer fr-modal__footer";
@@ -814,12 +829,12 @@ var IsoDOM = {
 
         var button = document.createElement("button");
         button.id = this._addUID("GPshowIsoExclusionsPicto");
+        // sinon, Entrée dans un champ du formulaire active ce bouton au lieu de lancer le calcul
+        // (même masqué en DSFR, il reste le premier bouton de soumission du formulaire)
+        button.type = "button";
         var hidden = "";
         if (checkDsfr()) {
             hidden = "GPelementHidden gpf-hidden";
-        } else {
-            // sinon, Entrée dans un champ du formulaire active ce bouton au lieu de lancer le calcul
-            button.type = "button";
         }
         button.className = `GPshowAdvancedToolPicto GPshowMoreOptionsImage GPshowMoreOptions GPshowIsoExclusionsPicto ${hidden} gpf-btn fr-btn--sm fr-btn--tertiary gpf-btn--tertiary fr-icon-arrow-down-fill`;
         button.title = "Exclusions";
