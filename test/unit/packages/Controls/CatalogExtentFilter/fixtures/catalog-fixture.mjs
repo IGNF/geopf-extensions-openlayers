@@ -205,8 +205,25 @@ export class FakeCatalog extends BaseObject {
         return scores;
     }
 
+    /** tri par score décroissant puis ordre initial (data-index), comme le catalogue */
     _sortSearchElements (elements, scores) {
         this.calls.push(["sort", scores]);
+        const score = new Map();
+        const parents = new Set();
+        for (const [key, rows] of elements) {
+            for (const row of rows) {
+                score.set(row, scores && scores.has(key) ? scores.get(key) : -1);
+                if (row.parentNode) {
+                    parents.add(row.parentNode);
+                }
+            }
+        }
+        const initial = (row) => Number(row.getAttribute("data-index")) || 0;
+        for (const parent of parents) {
+            const rows = parent.children.filter((child) => score.has(child));
+            rows.sort((a, b) => (score.get(b) - score.get(a)) || (initial(a) - initial(b)));
+            rows.forEach((row) => parent.appendChild(row));
+        }
     }
 
     updateVisibilityFilteredLayers (name, service, hidden, elements) {
@@ -220,10 +237,16 @@ export class FakeCatalog extends BaseObject {
     setFilteredLayersList (value) {
         const matches = value ? this._searchLayers(value) : null;
         const elements = this._indexSearchElements();
+        const scores = matches ? new Map() : null;
         for (const layer of Object.values(this.layersList)) {
             layer.hidden = !!matches && !matches.has(layer.key);
+            if (!layer.hidden && scores) {
+                scores.set(`${layer.name}:${layer.service}`, matches.get(layer.key));
+            }
             this.updateVisibilityFilteredLayers(layer.name, layer.service, layer.hidden, elements);
         }
+        // comme le catalogue : ordre de pertinence, ou ordre initial si la saisie est vide
+        this._sortSearchElements(elements, scores);
     }
 
 }

@@ -1,4 +1,4 @@
-import { intersects } from "ol/extent.js";
+import { getArea, getIntersection, intersects } from "ol/extent.js";
 import {
     equivalent,
     get as getProjection,
@@ -305,6 +305,30 @@ const normalizeViewExtent = (extent, projection) => {
 const intersectsView = (currentViewExtent, coverage) => intersects(currentViewExtent, coverage.extent);
 
 /**
+ * Adéquation d'une couverture connue à la vue, entre 0 et 1 (le plus grand en premier) :
+ * `f × √v`, avec `f` la part de la couverture visible dans la vue (emprise)
+ * et `v` la part de la vue couverte par la couche (zoom).
+ *
+ * La racine pénalise moins une couche plus petite que la vue qu'une couche plus grande :
+ * vue sur l'Île-de-France, une couche « Paris » passe devant une couche nationale ;
+ * vue sur la France entière, la couche nationale passe devant.
+ * Les aires sont calculées en degrés², ce qui suffit à comparer des couches entre elles.
+ *
+ * @param {Array<Number>} currentViewExtent - emprise de la vue (EPSG:4326)
+ * @param {Object} coverage - couverture connue { extent }
+ * @returns {Number} score, 0 sans intersection d'aire non nulle
+ */
+const extentScore = (currentViewExtent, coverage) => {
+    const intersection = getArea(getIntersection(currentViewExtent, coverage.extent));
+    const layerArea = getArea(coverage.extent);
+    const viewArea = getArea(currentViewExtent);
+    if (!(intersection > 0 && layerArea > 0 && viewArea > 0)) {
+        return 0;
+    }
+    return (intersection / layerArea) * Math.sqrt(intersection / viewArea);
+};
+
+/**
  * Retourne la couverture préparée d'une couche.
  *
  * @param {Map<String, Object>} coveragesByLayerId - index des couvertures
@@ -388,6 +412,28 @@ const sameSet = (a, b) => {
     return true;
 };
 
+/**
+ * Égalité de deux tables de scores (null : aucun tri par emprise).
+ *
+ * @param {Map|null} a - scores
+ * @param {Map|null} b - scores
+ * @returns {Boolean} tables égales
+ */
+const sameScores = (a, b) => {
+    if (!a || !b) {
+        return a === b;
+    }
+    if (a.size !== b.size) {
+        return false;
+    }
+    for (const [key, value] of a) {
+        if (b.get(key) !== value) {
+            return false;
+        }
+    }
+    return true;
+};
+
 export {
     CoverageError,
     isNum,
@@ -397,7 +443,9 @@ export {
     prepareCoverages,
     normalizeViewExtent,
     intersectsView,
+    extentScore,
     collectAllowedLayersId,
     collectSelectedOutsideExtentLayersId,
-    sameSet
+    sameSet,
+    sameScores
 };

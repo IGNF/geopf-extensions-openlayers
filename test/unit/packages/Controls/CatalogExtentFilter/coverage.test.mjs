@@ -7,9 +7,11 @@ import {
     normalizeCoverage,
     prepareCoverages,
     normalizeViewExtent,
+    extentScore,
     collectAllowedLayersId,
     collectSelectedOutsideExtentLayersId,
-    sameSet
+    sameSet,
+    sameScores
 } from "../../../../../src/packages/Controls/CatalogExtentFilter/coverage.js";
 
 const france = { left : -5, bottom : 41, right : 10, top : 51 };
@@ -111,4 +113,31 @@ test("sameSet compare la taille puis l'appartenance", () => {
     assert.ok(sameSet(new Set(["a", "b"]), new Set(["b", "a"])));
     assert.ok(!sameSet(new Set(["a"]), new Set(["a", "b"])));
     assert.ok(!sameSet(null, new Set()));
+});
+
+test("extentScore : la couche locale passe devant la nationale vue zoomée sur sa zone, pas vue de la France entière", () => {
+    const paris = { status : "known", extent : [2.22, 48.81, 2.47, 48.91] };
+    const national = { status : "known", extent : [-5, 41, 10, 51] };
+    const idf = [1.4, 48.1, 3.6, 49.3];
+    const france = [-5.5, 41, 10, 51.5];
+    const street = [2.33, 48.85, 2.36, 48.87];
+    assert.ok(extentScore(idf, paris) > extentScore(idf, national), "vue Île-de-France");
+    assert.ok(extentScore(france, national) > extentScore(france, paris), "vue France entière");
+    assert.ok(extentScore(street, paris) > extentScore(street, national), "vue d'une rue");
+    assert.ok(Math.abs(extentScore([-5, 41, 10, 51], national) - 1) < 1e-12, "emprises identiques : 1");
+});
+
+test("extentScore : 0 sans intersection d'aire non nulle, recouvrement partiel pénalisé", () => {
+    const layer = { status : "known", extent : [0, 0, 1, 1] };
+    assert.equal(extentScore([2, 2, 3, 3], layer), 0);
+    assert.equal(extentScore([1, 0, 2, 1], layer), 0, "contact de bordure");
+    assert.ok(extentScore([0.5, 0, 1.5, 1], layer) < extentScore([0, 0, 1, 1], layer));
+});
+
+test("sameScores compare les tables de scores, null compris", () => {
+    assert.ok(sameScores(null, null));
+    assert.ok(!sameScores(null, new Map()));
+    assert.ok(sameScores(new Map([["a", 1]]), new Map([["a", 1]])));
+    assert.ok(!sameScores(new Map([["a", 1]]), new Map([["a", 2]])));
+    assert.ok(!sameScores(new Map([["a", 1]]), new Map([["a", 1], ["b", 0]])));
 });

@@ -17,7 +17,7 @@ __DATE__
 
   - Tests : ajout des tests de rendu (#665)
   - Catalog : mode preview au survol des couches (#670)
-  - Catalog : contrôle CatalogExtentFilter de filtrage des couches par emprise de la carte, accesseur public Catalog.getContentContainer() (#680)
+  - Catalog : contrôle CatalogExtentFilter de filtrage des couches par emprise de la carte et tri selon leur adéquation à la zone affichée (option sortByExtent), accesseur public Catalog.getContentContainer() (#680)
   - Catalog : notion de filtre parent et gestion d'une sous-catégorie unique, ajout des options sectionsOpen et sectionsCollapsible (#677)
 
 * 🔨 [Changed]

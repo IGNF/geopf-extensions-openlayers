@@ -17,7 +17,7 @@ const OUTSIDE_TEXT = "Hors de la zone affichée — couche active";
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** carte + catalogue chargé et construit + contrôle ajouté */
-function setup ({ optimisation = "none", active = false, sections = null, onEvent, load = true, add = true } = {}) {
+function setup ({ optimisation = "none", active = false, sections = null, onEvent, load = true, add = true, sortByExtent } = {}) {
     const map = new FakeMap();
     const catalog = new FakeCatalog({ optimisation });
     map.addControl(catalog);
@@ -25,7 +25,7 @@ function setup ({ optimisation = "none", active = false, sections = null, onEven
         catalog.load();
         catalog.buildTab("data", sections);
     }
-    const filter = new CatalogExtentFilter({ catalog, active, onEvent });
+    const filter = new CatalogExtentFilter({ catalog, active, onEvent, sortByExtent });
     const ready = [];
     filter.on("catalog:extentfilter:ready", (e) => ready.push(e));
     if (add) {
@@ -344,4 +344,47 @@ test("synchronisation de recherche : ligne tardive masquée, rendue au catalogue
     assert.ok(lateRow.classList.contains("gpf-hidden"));
     assert.ok(!lateRow.classList.contains(SYNC));
     assert.equal(catalog.layersList["LOCAL$GEOPORTAIL:OGC:WMTS"].hidden, true);
+});
+
+/** ordre des lignes d'une section, par nom de couche */
+const order = (catalog, id = "s") => catalog.contentCatalogContainer
+    .querySelector(`[id="section-accordion-data-${id}"]`).children
+    .map((element) => element.querySelector("input").getAttribute("data-layer").split(":")[0]);
+
+test("tri par emprise : locale devant nationale zoomé sur sa zone, nationale devant vue de la France ; ordre initial restauré", () => {
+    const { map, catalog, filter } = setup({ sections : { s : ["NATIONAL", "NOBBOX", "LOCAL"] } });
+    assert.deepEqual(order(catalog), ["NATIONAL", "NOBBOX", "LOCAL"]);
+    filter.setActive(true);
+    assert.deepEqual(order(catalog), ["LOCAL", "NATIONAL", "NOBBOX"], "zoom 10 sur Paris");
+    map.getView().setZoom(5);
+    map.dispatchEvent("moveend");
+    assert.deepEqual(order(catalog), ["NATIONAL", "LOCAL", "NOBBOX"], "zoom 5 sur la France");
+    filter.setActive(false);
+    assert.deepEqual(order(catalog), ["NATIONAL", "NOBBOX", "LOCAL"], "désactivation");
+    filter.setActive(true);
+    map.removeControl(filter);
+    assert.deepEqual(order(catalog), ["NATIONAL", "NOBBOX", "LOCAL"], "retrait");
+});
+
+test("tri par emprise : l'ordre de la recherche est conservé, l'ordre par emprise revient après la recherche", async () => {
+    const { catalog, filter } = setup({ active : true, sections : { s : ["NATIONAL", "NOBBOX", "LOCAL"] } });
+    assert.deepEqual(order(catalog), ["LOCAL", "NATIONAL", "NOBBOX"]);
+    catalog.searchInput.value = "a";
+    catalog.setFilteredLayersList("a");
+    await flush();
+    assert.deepEqual(order(catalog), ["NOBBOX", "NATIONAL", "LOCAL"], "ordre de la recherche (longueur du titre)");
+    const sorts = catalog.calls.filter(([name]) => name === "sort").length;
+    filter.setActive(false);
+    filter.setActive(true);
+    assert.equal(catalog.calls.filter(([name]) => name === "sort").length, sorts, "aucun tri par emprise pendant la recherche");
+    catalog.searchInput.value = "";
+    catalog.setFilteredLayersList("");
+    await flush();
+    assert.deepEqual(order(catalog), ["LOCAL", "NATIONAL", "NOBBOX"]);
+});
+
+test("tri par emprise désactivé par l'option sortByExtent", () => {
+    const { catalog } = setup({ active : true, sortByExtent : false, sections : { s : ["NATIONAL", "NOBBOX", "LOCAL"] } });
+    assert.deepEqual(order(catalog), ["NATIONAL", "NOBBOX", "LOCAL"]);
+    assert.equal(catalog.calls.some(([name]) => name === "sort"), false);
 });

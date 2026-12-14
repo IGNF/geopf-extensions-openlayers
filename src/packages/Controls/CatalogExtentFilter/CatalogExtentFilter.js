@@ -13,9 +13,11 @@ import {
     CoverageError,
     prepareCoverages,
     normalizeViewExtent,
+    extentScore,
     collectAllowedLayersId,
     collectSelectedOutsideExtentLayersId,
-    sameSet
+    sameSet,
+    sameScores
 } from "./coverage";
 
 var logger = Logger.getLogger("catalogExtentFilter");
@@ -84,6 +86,8 @@ const plural = (count, singular, pluralForm) => `${count} ${count > 1 ? pluralFo
  * @property {ol.control.Catalog} catalog - instance du contrôle Catalogue à filtrer (à créer avant ce contrôle)
  * @property {Boolean} [active=false] - activation initiale demandée du filtre
  * @property {String} [label="Limiter aux couches de la zone affichée"] - libellé visible du toggle
+ * @property {Boolean} [sortByExtent=true] - filtre actif et sans recherche saisie : les couches de chaque
+ *   liste sont ordonnées de la plus adaptée à la zone affichée à la moins adaptée (emprise et zoom)
  * @property {Function} [onEvent] - callback de mesure d'utilisation, appelée après chaque changement
  *   effectif de l'état demandé : `{ type : "activate"|"deactivate", trigger : "user"|"api" }`.
  *   Elle ne reçoit ni coordonnées, ni emprise, ni identifiant de couche.
@@ -101,6 +105,10 @@ const plural = (count, singular, pluralForm) => `${count} ${count > 1 ? pluralFo
  *   et sa case reste utilisable.
  * - Le filtre se compose par intersection avec la recherche et les catégories du catalogue,
  *   sans modifier `layer.hidden`, le classement de la recherche, ni les couches de la carte.
+ * - Sans recherche saisie, les couches proposées sont ordonnées selon leur adéquation à la vue
+ *   (voir `extentScore`) : une couche locale passe devant une couche nationale quand la vue
+ *   est zoomée sur sa zone. Les couches sans emprise connue ou hors emprise viennent en dernier.
+ *   L'ordre initial est rétabli quand le filtre ne s'applique plus (option `sortByExtent`).
  * - L'emprise est actualisée à la fin d'un déplacement ou d'un zoom (`moveend`),
  *   au redimensionnement (`change:size`) et au remplacement de la vue (`change:view`).
  *
@@ -257,6 +265,17 @@ class CatalogExtentFilter extends Control {
         this._selectedOutsideExtentLayersId = new Set();
         /** @private le rendu doit être refait même si le résultat est inchangé */
         this._needsRender = true;
+        /**
+         * scores d'adéquation à la vue par clé "name:service", ou null si le filtre ne s'applique pas
+         * @private
+         */
+        this._scores = null;
+        /**
+         * scores selon lesquels les lignes sont actuellement ordonnées,
+         * ou null si l'ordre est celui du catalogue (initial ou recherche)
+         * @private
+         */
+        this._orderedScores = null;
 
         this._setStatus("detached");
     }
@@ -346,8 +365,10 @@ class CatalogExtentFilter extends Control {
             // retrait du masquage et du grisé, sans effacer la recherche
             this._hiddenLayersId = new Set();
             this._selectedOutsideExtentLayersId = new Set();
+            this._scores = null;
             try {
                 this._render({ restore : true });
+                this._applyOrder();
             } catch (e) {
                 logger.error("CatalogExtentFilter: échec de la restauration du rendu du catalogue", e);
             }
@@ -355,6 +376,7 @@ class CatalogExtentFilter extends Control {
         this._attached = false;
         this._initialized = false;
         this._allowedLayersId = null;
+        this._orderedScores = null;
         this._setStatus("detached");
     }
 
@@ -703,7 +725,9 @@ class CatalogExtentFilter extends Control {
         if (!viewExtent) {
             // filtre non demandé, ou vue inexploitable : aucun résultat obsolète n'est conservé
             this._allowedLayersId = null;
+            this._scores = null;
             this._renderIfChanged(new Set(), new Set());
+            this._applyOrder();
             return this._requestedActive ? "suspended" : "inactive";
         }
 
@@ -718,9 +742,76 @@ class CatalogExtentFilter extends Control {
             this._catalogLayers.map(({ id }) => id).filter((id) => !allowedLayersId.has(id))
         );
         this._renderIfChanged(hiddenLayersId, outsideLayersId);
+        this._scores = this._computeScores(viewExtent, allowedLayersId, outsideLayersId);
+        this._applyOrder();
         // mémorisation seulement après application réussie
         this._allowedLayersId = allowedLayersId;
         return "applied";
+    }
+
+    /**
+     * Scores d'adéquation à la vue, par clé "name:service" des lignes : une ligne prend
+     * le meilleur score de ses couches. Couverture inconnue, couche masquée ou sélectionnée
+     * hors emprise : 0 (en fin de liste).
+     *
+     * @param {Array<Number>} viewExtent - emprise de la vue (EPSG:4326)
+     * @param {Set<String>} allowedLayersId - couches autorisées par le filtre
+     * @param {Set<String>} outsideLayersId - couches sélectionnées hors emprise
+     * @returns {Map<String, Number>} score par clé "name:service"
+     * @private
+     */
+    _computeScores (viewExtent, allowedLayersId, outsideLayersId) {
+        const scores = new Map();
+        for (const [key, entries] of this._layersByKey) {
+            let best = 0;
+            for (const { id } of entries) {
+                const coverage = this._coveragesByLayerId.get(id);
+                if (allowedLayersId.has(id) && !outsideLayersId.has(id) && coverage.status === "known") {
+                    best = Math.max(best, extentScore(viewExtent, coverage));
+                }
+            }
+            scores.set(key, best);
+        }
+        return scores;
+    }
+
+    /**
+     * Ordonne les lignes du catalogue selon `_scores`, ou rétablit l'ordre initial
+     * (`_scores` null), en réutilisant le tri du catalogue. Une recherche saisie garde
+     * son propre ordre. Les lignes ne sont déplacées que si les scores ont changé.
+     *
+     * @param {Boolean} [force=false] - trier même si les scores sont inchangés (nouvelles lignes)
+     * @private
+     */
+    _applyOrder (force) {
+        const catalog = this._catalog;
+        if (typeof catalog._sortSearchElements !== "function" || typeof catalog._indexSearchElements !== "function") {
+            return;
+        }
+        if (this._isSearchActive()) {
+            // l'ordre est celui de la recherche
+            this._orderedScores = null;
+            return;
+        }
+        const scores = this.options.sortByExtent === false ? null : this._scores;
+        if (!force && sameScores(scores, this._orderedScores)) {
+            return;
+        }
+        if (!scores && !this._orderedScores) {
+            // ordre initial déjà en place
+            return;
+        }
+        catalog._sortSearchElements(catalog._indexSearchElements(), scores);
+        this._orderedScores = scores;
+        this._discardOwnMutations();
+    }
+
+    /**
+     * @returns {Boolean} une recherche est appliquée dans le catalogue (`layer.hidden`)
+     * @private
+     */
+    _isSearchActive () {
+        return this._catalogLayers.some(({ layer }) => layer.hidden === true);
     }
 
     /**
@@ -796,11 +887,13 @@ class CatalogExtentFilter extends Control {
      */
     _clearFilter () {
         this._allowedLayersId = null;
+        this._scores = null;
         if (!this._initialized) {
             return;
         }
         try {
             this._renderIfChanged(new Set(), new Set());
+            this._applyOrder();
         } catch (e) {
             logger.error("CatalogExtentFilter: échec du retrait du filtrage", e);
         }
@@ -1027,6 +1120,8 @@ class CatalogExtentFilter extends Control {
                 this._resortSearch();
                 this._discardOwnMutations();
             }
+            // nouvelles lignes ou recherche effacée : l'ordre par emprise est réappliqué
+            this._applyOrder(change === "rows");
         } catch (e) {
             this._fail(e);
             return;
@@ -1078,7 +1173,7 @@ class CatalogExtentFilter extends Control {
             || typeof catalog._indexSearchElements !== "function") {
             return;
         }
-        if (!this._catalogLayers.some(({ layer }) => layer.hidden === true)) {
+        if (!this._isSearchActive()) {
             return;
         }
         const container = this._catalog.getContentContainer();
@@ -1135,7 +1230,7 @@ class CatalogExtentFilter extends Control {
      * @private
      */
     _resultMessage () {
-        const searchActive = this._catalogLayers.some(({ layer }) => layer.hidden === true);
+        const searchActive = this._isSearchActive();
         let visible = 0;
         let unknown = 0;
         for (const { id, layer } of this._catalogLayers) {
