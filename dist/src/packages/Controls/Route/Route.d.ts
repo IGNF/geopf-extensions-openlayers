@@ -368,7 +368,7 @@ declare class Route extends Control {
      */
     private onShowRoutePanelClick;
     /**
-     * this method is called by event 'change' on 'GProuteComputationSelect' tag select
+     * this method is called by event 'change' on 'GProuteComputationFastest' or 'GProuteComputationShortest' tag input
      * (cf. this._createRoutePanelFormModeChoiceComputeElement).
      * this value is saved as a parameter for the service route.
      *
@@ -526,12 +526,57 @@ declare class Route extends Control {
      */
     private _clear;
     /**
-     * this method is called by this.onRouteResetClick()
+     * this method is called by this.onRouteResetClick() and this.clean(),
      * and it clears all options inputs (reinit).
      *
      * @private
      */
     private _clearRouteInputOptions;
+    /**
+     * Update the inputs of the form (transport mode, computation mode
+     * and exclusions) from the current values, and show or hide
+     * the options according to the transport mode (option prettifyCompute).
+     *
+     * @private
+     */
+    private _updateRouteInputOptions;
+    /**
+     * Option prettifyCompute : are the computation mode and the exclusions
+     * hidden for this transport mode ?
+     *
+     * @param {String} transport - transport mode ("Voiture" or "Pieton")
+     * @returns {Boolean} true if they are hidden
+     * @private
+     */
+    private _isRoutePrettified;
+    /**
+     * Display the results panel instead of the form,
+     * and move the focus to the "Modifier le calcul" button
+     * (the focused element of the form is hidden).
+     *
+     * @private
+     */
+    private _showRouteResults;
+    /**
+     * Display the form instead of the results panel,
+     * and move the focus to the first field of the form.
+     *
+     * @private
+     */
+    private _showRouteForm;
+    /**
+     * Display an error message in the form
+     *
+     * @param {String} message - message to display
+     * @private
+     */
+    private _showRouteError;
+    /**
+     * Hide the error message of the form
+     *
+     * @private
+     */
+    private _hideRouteError;
     /**
      * this method is called by this._clear()
      * and it removes step location inputs (excepted departure and arrival)

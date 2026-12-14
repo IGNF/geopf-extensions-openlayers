@@ -193,6 +193,17 @@ var LocationSelectorDOM = {
                 return;
             }
 
+            // si la liste des suggestions est masquée, Entrée garde son rôle (soumission du formulaire)
+            var suggestions = document.getElementById(self._addUID("GPlocationAutoCompleteList_" + id));
+            if (suggestions && suggestions.classList.contains("gpf-hidden")) {
+                return;
+            }
+
+            // Entrée sélectionne une suggestion : le formulaire ne doit pas être soumis
+            if (charCode === 13) {
+                e.preventDefault();
+            }
+
             var current = null;
 
             // si aucun item courant, on prend le 1er !

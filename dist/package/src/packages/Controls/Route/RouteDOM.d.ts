@@ -6,7 +6,8 @@ declare namespace RouteDOM {
     function _createRoutePanelElement(): HTMLElement;
     function _createRoutePanelDivElement(): HTMLDivElement;
     function _createDrawingButtonsPluginDiv(): HTMLDivElement;
-    function _createRoutePanelFooterElement(): HTMLElement;
+    function _createRouteMessagesElement(): HTMLElement;
+    function _createRoutePanelFooterElement(): HTMLDivElement;
     function _createRoutePanelFormPointsGroupElement(): HTMLElement;
     function _createRoutePanelFormPointFieldsetElement(display: boolean): HTMLElement;
     function _createRoutePanelFormElement(): HTMLElement;

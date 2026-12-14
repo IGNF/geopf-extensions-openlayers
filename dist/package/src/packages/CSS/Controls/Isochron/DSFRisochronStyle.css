@@ -7,10 +7,6 @@ dialog[id^="GPisochronPanel-"] {
   mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJjdXJyZW50Q29sb3IiPgogICAgPHBhdGgKICAgICAgICBkPSJNMTYuOTQ5NyAxNS45NDk3QzE5LjY4MzQgMTMuMjE2MSAxOS42ODM0IDguNzgzOTIgMTYuOTQ5NyA2LjA1MDI1QzE0LjIxNjEgMy4zMTY1OCA5Ljc4MzkyIDMuMzE2NTggNy4wNTAyNSA2LjA1MDI1QzQuMzE2NTggOC43ODM5MiA0LjMxNjU4IDEzLjIxNjEgNy4wNTAyNSAxNS45NDk3TDEyIDIwLjg5OTVMMTYuOTQ5NyAxNS45NDk3Wk0xMiAyMy43Mjc5TDUuNjM2MDQgMTcuMzY0QzIuMTIxMzIgMTMuODQ5MiAyLjEyMTMyIDguMTUwNzYgNS42MzYwNCA0LjYzNjA0QzkuMTUwNzYgMS4xMjEzMiAxNC44NDkyIDEuMTIxMzIgMTguMzY0IDQuNjM2MDRDMjEuODc4NyA4LjE1MDc2IDIxLjg3ODcgMTMuODQ5MiAxOC4zNjQgMTcuMzY0TDEyIDIzLjcyNzlaTTEzIDExSDE3VjEzSDExVjZIMTNWMTFaIj4KICAgIDwvcGF0aD4KPC9zdmc+') center no-repeat;
 }
 
-.gpf-btn-icon-isocurve-reset {
-    background-position: -29px center;
-}
-
 [id^=GPisochronPanel-] p.gpf-label  {
   margin-top: 1rem;
   margin-bottom: 0.2rem;
@@ -47,8 +43,18 @@ dialog[id^="GPisochronPanel-"] {
   font-weight: bold;
 }
 
-/* Reset picto */
-button[id^=GPisoReset-], div[id^=GPisoResultsNew-] {
+/* Modifier le calcul */
+button[id^=GPisoResultsNew-] {
   min-width: 2.5em;
   height: 2.5rem;
 }
+
+/* Mode Mobile */
+
+@media (max-width: 576px) {
+  /* en mode pointage, le panneau prend la hauteur de son contenu pour laisser la carte accessible */
+  .gpf-mobile-fullscreen .gpf-mobile-form.GPisochronFormMini {
+    height: auto;
+  }
+}
+

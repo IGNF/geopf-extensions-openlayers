@@ -481,6 +481,34 @@ declare class Isocurve extends Control {
      * sauvegarde de l'etat des resultats */
     private _currentIsoInformations;
     /**
+     * Display the results panel instead of the form,
+     * and move the focus to the "Modifier le calcul" button
+     * (the focused element of the form is hidden).
+     *
+     * @private
+     */
+    private _showIsoResults;
+    /**
+     * Display the form instead of the results panel,
+     * and move the focus to the first field of the form.
+     *
+     * @private
+     */
+    private _showIsoForm;
+    /**
+     * Display an error message in the form
+     *
+     * @param {String} message - message to display
+     * @private
+     */
+    private _showIsoError;
+    /**
+     * Hide the error message of the form
+     *
+     * @private
+     */
+    private _hideIsoError;
+    /**
      * this method is called by this._fillIsoResultsDetails()
      * and fills the container of the iso compute results with its metadata
      * information.
@@ -502,8 +530,10 @@ declare class Isocurve extends Control {
      */
     private _drawIsoResults;
     /**
-     * this method is called by this.onShowIsoPanelClick()
-     * and it clears all elements (reinit).
+     * this method is called by this.onIsoResetClick() (Classic reset button)
+     * and by this.compute(), and it clears all elements (reinit).
+     * The panel is not cleared when it is closed : the user finds back
+     * the form (or the results) when opening it again.
      *
      * @private
      */

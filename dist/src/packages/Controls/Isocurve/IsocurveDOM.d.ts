@@ -10,7 +10,8 @@ declare namespace IsoDOM {
     function _createIsoPanelResultsElement(): HTMLElement;
     function _addIsoResultsValuesElement(results: any, computeOptions: any, fconvert: Function): HTMLElement;
     function _createIsoWaitingElement(): HTMLElement;
-    function _createIsoPanelFooterElement(): HTMLElement;
+    function _createIsoMessagesElement(): HTMLElement;
+    function _createIsoPanelFooterElement(): HTMLDivElement;
     function _createIsoPanelFormTypeChoiceElement(): HTMLElement;
     function _createIsoPanelFormTypeChoiceChronElement(checked: boolean): HTMLElement;
     function _createIsoPanelFormTypeChoiceDistElement(checked: boolean): HTMLElement;
