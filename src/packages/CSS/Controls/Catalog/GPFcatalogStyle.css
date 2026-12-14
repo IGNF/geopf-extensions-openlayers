@@ -206,6 +206,13 @@ dialog[id^="GPcatalogPanel-"] .GPcatalogButtonSection:hover {
     background-color: #F1F1F1;
 }
 
+dialog[id^="GPcatalogPanel-"] .GPcatalogSectionHeading {
+    min-height: 32px;
+    padding: 2px 20px 2px 4px;
+    font-weight: bold;
+    color: #366291;
+}
+
 dialog[id^="GPcatalogPanel-"] .GPcatalogButtonSection > .GPshowCatalogAdvancedTools {
     flex: none;
 }
