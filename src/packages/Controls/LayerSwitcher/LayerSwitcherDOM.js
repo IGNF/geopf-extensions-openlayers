@@ -569,12 +569,15 @@ var LayerSwitcherDOM = {
         var label = document.createElement("div");
         label.id = this._addUID("GPname_ID_" + obj.id);
         label.className = "GPlayerName";
-        label.title = obj.title || obj.description;
+        var hoverInfo = this._getLayerHoverInfo(obj);
         if (tooltips) {
-            label.dataset.tooltip = sanitizeHtml(obj.title || obj.description);
-            ToolTips.active(label);
+            if (hoverInfo) {
+                label.dataset.tooltip = sanitizeHtml(hoverInfo);
+                ToolTips.active(label);
+            }
             // pas de title si tooltip
-            label.removeAttribute("title");
+        } else if (hoverInfo) {
+            label.title = hoverInfo;
         }
         label.innerHTML = obj.title;
         // FIXME Hack temporaire pour TMS
