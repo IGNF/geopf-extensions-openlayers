@@ -176,11 +176,11 @@ var CatalogDOM = {
         <!-- https://www.systeme-de-design.gouv.fr/composants-et-modeles/composants/barre-de-recherche -->
         <div class="catalog-container-search-global fr-mb-1w">
             <div class="fr-search-bar" id="catalog-header-search-global" role="search" style="justify-content: center;">
-                <label class="fr-label" for="catalog-input-search-global">
+                <label class="fr-label fr-sr-only" for="catalog-input-search-global">
                     Recherche
                 </label>
                 <div class="input-wrapper" style="width:100%;">
-                    <input class="fr-input" placeholder="${label}" type="text" id="catalog-input-search-global" name="search-input" incremental>
+                    <input class="GPinput fr-input" placeholder="${label}" type="text" id="catalog-input-search-global" name="search-input" incremental>
                     <button type="button" id="catalog-button-reset-search-global" class="clear-btn" aria-label="Effacer le texte">
                         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="10" cy="10" r="9" stroke="currentColor" stroke-opacity="0.8"/>
@@ -189,7 +189,7 @@ var CatalogDOM = {
                         </svg>
                     </button>
                 </div>
-                <button id="catalog-button-search-global" class="fr-btn" title="${label}">
+                <button id="catalog-button-search-global" class="GPsubmit fr-btn" title="${label}">
                     Rechercher
                 </button>
             </div>
@@ -301,7 +301,7 @@ var CatalogDOM = {
         // l'activation/désactivation est gérée dans le listener de l'onglet
         // cf. this.onSelectCatalogTabClick
         var tmplSearchSpecificBar = (active, title) => {
-            var className = "gpf-hidden";
+            var className = "gpf-hidden GPelementHidden";
             if (active) {
                 className = "fr-tabs__panel--selected";
             }                
@@ -309,11 +309,11 @@ var CatalogDOM = {
             <!-- barre de recherche spécifique à la catégorie -->
             <div id="catalog-container-search-specific" class="fr-tabs__list ${className}" style="padding:10px;justify-content:center;">
                 <div class="fr-search-bar" id="catalog-header-search-specific" role="search" style="width:100%;">
-                    <label class="fr-label" for="catalog-input-search-specific">
+                    <label class="fr-label fr-sr-only" for="catalog-input-search-specific">
                         Recherche dans la catégorie
                     </label>
                     <div class="input-wrapper" style="width:100%">
-                        <input class="fr-input" placeholder="${title}" type="text" id="catalog-input-search-specific" name="search-input-specific" incremental>
+                        <input class="GPinput fr-input" placeholder="${title}" type="text" id="catalog-input-search-specific" name="search-input-specific" incremental>
                         <button type="button" id="catalog-button-reset-search-specific" class="clear-btn" aria-label="Effacer le texte">
                             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="10" cy="10" r="9" stroke="currentColor" stroke-opacity="0.8"/>
@@ -322,7 +322,7 @@ var CatalogDOM = {
                             </svg>
                         </button>
                     </div>
-                    <button id="catalog-button-search-specific" class="fr-btn" title="${title}">
+                    <button id="catalog-button-search-specific" class="GPsubmit fr-btn" title="${title}">
                         Rechercher
                     </button>
                 </div>
@@ -365,13 +365,16 @@ var CatalogDOM = {
                 }
                 strTabContents += `<div class="tabcontent ${hidden}" data-category="${id}" role="tabpanel-section" id="tabcontent-${subcategory.id}"></div>`;
             }
-            return `
+            var radios = subcategories.length > 1 ? `
             <!-- boutons radio des sous categories -->
             <fieldset class="fr-fieldset" id="radio-inline_${id}" aria-labelledby="radio-inline-legend_${id}" style="margin:unset;">
                 <legend id="radio-inline-legend_${id}" class="fr-fieldset__legend--regular fr-fieldset__legend fr-sr-only">Sous catégories</legend>
                 ${strSubCategoriesRadios}
                 <div class="fr-messages-group" id="radio-inline-messages" aria-live="assertive"></div>
             </fieldset>
+            ` : "";
+            return `
+            ${radios}
             <!-- panneaux des sous categories -->
             ${strTabContents}
             `;
@@ -700,7 +703,7 @@ var CatalogDOM = {
                         style="position: relative;">
                     </button>
                 </div>
-                <div class="gpf-hidden catalog-layer-info fr-mt-2w" id="catalog-info-more-${i}-${categoryId}">
+                <div class="gpf-hidden GPelementHidden catalog-layer-info fr-mt-2w" id="catalog-info-more-${i}-${categoryId}">
                     <p class="fr-hint-text" style="word-break: break-all;">
                         ${name} - ${service}
                     </p>
@@ -722,26 +725,35 @@ var CatalogDOM = {
             // - on propose un compteur de couches
             // - on ajoute un bouton pour ouvrir/fermer la section
             // - on ajoute un icone avant le titre de la section (optionnel)
-            // - par defaut, les sections sont fermées
             // - on n'utilise pas le composant DSFR "fr-accordion"
             // - ...
             var classNameIcon = (icon && icon.startsWith("fr-icon")) ? icon : "";
             var idCollapseSection = `section-accordion-${categoryId}-${id}`;
+            var sectionClasses = category.sectionsOpen ? "fr-collapse--expanded" : "GPelementHidden gpf-hidden";
+            var heading = category.sectionsCollapsible ? `
+                <button class="GPcatalogButtonSection fr-accordion__btn gpf-accordion__btn" role="section-collapse-${categoryId}" aria-expanded="${category.sectionsOpen}" aria-controls="${idCollapseSection}">
+                    <span class="GPshowCatalogAdvancedTools gpf-hidden"></span>
+                    <span class="catalog-section-icon ${classNameIcon}" role="section-icon-collapse-${categoryId}" style="width: calc(100% - 2rem);">${title}</span>
+                    <span class="catalog-section-count" role="section-count-collapse-${categoryId}" id="section-count-${categoryId}-${id}" style="position: absolute; right: 1.25rem;">${count}</span>
+                </button>
+            ` : `
+                <span class="GPcatalogSectionHeading">
+                    <span class="catalog-section-icon ${classNameIcon}">${title}</span>
+                    <span class="catalog-section-count" id="section-count-${categoryId}-${id}">${count}</span>
+                </span>
+            `;
             return `
             <!-- section -->
             <section 
                 id="section-${categoryId}-${id}" 
                 data-category="${categoryId}"
                 data-id="${id}"
-                class="fr-accordion" style="contain: content;">
+                data-sections-open="${category.sectionsOpen}"
+                class="fr-accordion${category.sectionsCollapsible ? "" : " GPcatalogSectionNonCollapsible"}" style="contain: content;">
                 <h3 class="fr-accordion__title">
-                    <button class="GPcatalogButtonSection fr-accordion__btn gpf-accordion__btn" role="section-collapse-${categoryId}" aria-expanded="false" aria-controls="${idCollapseSection}">
-                        <span class="GPshowCatalogAdvancedTools gpf-hidden"></span>
-                        <span class="catalog-section-icon ${classNameIcon}" role="section-icon-collapse-${categoryId}" style="width: calc(100% - 2rem);">${title}</span>
-                        <span class="catalog-section-count" role="section-count-collapse-${categoryId}" id="section-count-${categoryId}-${id}" style="position: absolute; right: 1.25rem;">${count}</span>
-                    </button>
+                    ${heading}
                 </h3>
-                <div class="fr-collapse GPelementHidden gpf-hidden" id="${idCollapseSection}">
+                <div class="fr-collapse ${sectionClasses}" id="${idCollapseSection}">
                     ${data}
                 </div>
             </section>
@@ -957,7 +969,7 @@ var CatalogDOM = {
                         collapse.classList.add("fr-collapse--expanded");
                         collapse.classList.remove("GPelementHidden");
                         collapse.classList.remove("gpf-hidden");
-                        if (section) {
+                        if (section && section.dataset.sectionsOpen !== "true") {
                             section.classList.add("catalog-section-full");
                             this.updateVisibilitySectionsByCategory(sectionId, categoryId, false);
                         }
@@ -975,7 +987,7 @@ var CatalogDOM = {
                         collapse.classList.remove("fr-collapse--expanded");
                         collapse.classList.add("GPelementHidden");
                         collapse.classList.add("gpf-hidden");
-                        if (section) {
+                        if (section && section.dataset.sectionsOpen !== "true") {
                             section.classList.remove("catalog-section-full");
                             this.updateVisibilitySectionsByCategory(sectionId, categoryId, true);
                         }
@@ -998,7 +1010,7 @@ var CatalogDOM = {
                     }
                     if (e.target.ariaPressed === "true") {
                         collapse.classList.add("gpf-visible");
-                        collapse.classList.remove("gpf-hidden");
+                        collapse.classList.remove("gpf-hidden", "GPelementHidden");
                         // scroll auto sur le bouton cliqué (dsfr oblige de passer par scrollTop sur le container au lieu de scrollIntoView)
                         button.closest("div[id^=\"tabpanel-\"]");
                         const container = button.closest("div[id^=\"tabpanel-\"]");
@@ -1012,7 +1024,7 @@ var CatalogDOM = {
                         });
                     } else {
                         collapse.classList.remove("gpf-visible");
-                        collapse.classList.add("gpf-hidden");
+                        collapse.classList.add("gpf-hidden", "GPelementHidden");
                     }
                     // appel gestionnaire d'evenement pour traitement :
                     // - afficher les infos de la rubrique "En savoir plus"

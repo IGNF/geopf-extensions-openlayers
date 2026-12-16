@@ -135,7 +135,8 @@ fieldset[id^=GPisochronTransportChoice] {
   justify-content: center;
 }
 
-fieldset[id^=GPisochronValueChron]:not(.GPelementHidden):not(.gpf-hidden) {
+/* hors mode pointage : .GPisochronFormMini (GPFisochron.css) doit pouvoir masquer ce bloc */
+form:not(.GPisochronFormMini) > fieldset[id^=GPisochronValueChron]:not(.GPelementHidden):not(.gpf-hidden) {
   display: flex;
   flex-wrap: wrap;
   column-gap: 1em;
@@ -239,7 +240,9 @@ input[id^=GPisochronSubmit-] {
   padding: 0 10px;
 }
 
-div[id^=GPisoResultsNew] {
+/* « Modifier le calcul » : bouton natif en Classic (div en DSFR) */
+[id^=GPisoResultsNew] {
+  padding: 0;
   width: 28px;
   height: 28px;
   border-radius: 3px;
@@ -250,6 +253,10 @@ div[id^=GPisoResultsNew] {
   background-color: #366291;
   background-image: url("img/GPisochronClose.png");
   position: initial;
+}
+
+[id^=GPisoResultsNew]:hover {
+  opacity: 1;
 }
 
 /* Results Div */

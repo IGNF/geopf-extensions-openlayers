@@ -29,22 +29,6 @@ div[id^=GPreverseGeocodingResultsList-] {
   margin-left: 10px;
 }
 
-.gpf-btn-icon-copy-result {
-  margin: auto;
-  box-shadow: none;
-}
-
-.gpf-btn-icon-copy-result:not(.GPcopiedLocation)::after {
-  -webkit-mask: url("img/dsfr/copy.svg") center no-repeat;
-  mask: url("img/dsfr/copy.svg") center no-repeat;
-}
-
-.GPcopiedLocation::after {
-  -webkit-mask: url("img/dsfr/check-fill.svg") center no-repeat;
-  mask: url("img/dsfr/check-fill.svg") center no-repeat;
-  mask-size: 70%;
-}
-
 .GPautoCompleteProposal {
   line-height: initial;
   height: inherit;

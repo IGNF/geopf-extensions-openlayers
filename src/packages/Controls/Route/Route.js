@@ -37,6 +37,7 @@ import GeoJSONExtended from "../../Formats/GeoJSON";
 import RouteDOM from "./RouteDOM";
 import PanelDOM from "../PanelDOM";
 import checkDsfr from "../Utils/CheckDsfr";
+import { focusFirstField } from "../../Utils/Focus";
 
 var logger = Logger.getLogger("route");
 
@@ -395,53 +396,8 @@ class Route extends Control {
         var points = document.getElementsByClassName("GPlocationPoint-" + this._uid);
         this._addRouteResultsStagesValuesElement(points);
 
-        // set transport mode
-        var transportdiv;
-        if (this._currentTransport === "Pieton") {
-            transportdiv = document.getElementById("GProuteTransportPedestrian-" + this._uid);
-            if (transportdiv) {
-                transportdiv.checked = "true";
-            }
-        } else {
-            transportdiv = document.getElementById("GProuteTransportCar-" + this._uid);
-            if (transportdiv) {
-                transportdiv.checked = "true";
-            }
-        }
-
-        // set computation mode
-        var computationdiv = document.getElementById("GProuteComputationSelect-" + this._uid);
-        if (computationdiv) {
-            computationdiv.value = this._currentComputation;
-        }
-
-        // set exclusions
-        var tollInput = document.getElementById("GProuteExclusionsToll-" + this._uid);
-        if (tollInput) {
-            if (this._currentExclusions.indexOf("toll") !== -1) {
-                tollInput.checked = false;
-            } else {
-                tollInput.checked = true;
-            }
-        }
-
-        var tunnelInput = document.getElementById("GProuteExclusionsTunnel-" + this._uid);
-        if (tunnelInput) {
-            if (this._currentExclusions.indexOf("tunnel") !== -1) {
-                tunnelInput.checked = false;
-            } else {
-                tunnelInput.checked = true;
-            }
-        }
-
-        var bridgeInput = document.getElementById("GProuteExclusionsBridge-" + this._uid);
-        if (bridgeInput) {
-            if (this._currentExclusions.indexOf("bridge") !== -1) {
-                bridgeInput.checked = false;
-            } else {
-                bridgeInput.checked = true;
-            }
-        }
+        // set transport mode, computation mode and exclusions
+        this._updateRouteInputOptions();
 
         var distance = this._currentRouteInformations.totalDistance;
         var duration = this._currentRouteInformations.totalTime;
@@ -454,9 +410,8 @@ class Route extends Control {
         }
 
         // affichage du panneau de details du controle !
-        this._formRouteContainer.className = "GPelementHidden gpf-hidden gpf-panel__content fr-modal__content";
         this._hideWaitingContainer();
-        this._resultsRouteContainer.className = "";
+        this._showRouteResults();
     }
 
     /**
@@ -477,8 +432,9 @@ class Route extends Control {
 
         this.setLayer();
 
-        this._formRouteContainer.className = "gpf-panel__content fr-modal__content";
-        this._resultsRouteContainer.className = "GPelementHidden gpf-hidden";
+        this._hideRouteError();
+        this._resultsRouteContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._formRouteContainer.classList.remove("GPelementHidden", "gpf-hidden");
     }
 
     // ################################################################### //
@@ -752,12 +708,22 @@ class Route extends Control {
         }
         routeForm.appendChild(pointsGroup);
 
-        routeForm.appendChild(this._createRoutePanelFormModeChoiceComputeElement(this.options.prettifyCompute));
+        // option prettifyCompute : mode de calcul et exclusions sont masqués en mode piéton seulement
+        var prettify = this._isRoutePrettified(this._currentTransport);
+
+        routeForm.appendChild(this._createRoutePanelFormModeChoiceComputeElement(prettify));
 
         // form: menu des exclusions
         this._showRouteExclusionsElement = this._createShowRouteExclusionsPictoElement();
+        // masqué avec les exclusions (Classic ; en DSFR, ce bouton n'est jamais affiché)
+        if (prettify) {
+            this._showRouteExclusionsElement.style.display = "none";
+        }
         routeForm.appendChild(this._showRouteExclusionsElement);
-        routeForm.appendChild(this._createRoutePanelFormExclusionOptionsElement(this.options.exclusions, this.options.prettifyCompute));
+        routeForm.appendChild(this._createRoutePanelFormExclusionOptionsElement(this.options.exclusions, prettify));
+
+        // messages d'erreur
+        routeForm.appendChild(this._createRouteMessagesElement());
 
         var panelFooter = this._createRoutePanelFooterElement();
         routeForm.appendChild(panelFooter);
@@ -774,7 +740,7 @@ class Route extends Control {
         routePanelDiv.appendChild(routeForm);
 
         // results
-        var routeResults = this._resultsRouteContainer = this._createRoutePanelResultsElement(this.options.prettifyCompute);
+        var routeResults = this._resultsRouteContainer = this._createRoutePanelResultsElement(prettify);
         routePanelDiv.appendChild(routeResults);
         
         var plugin = this._createDrawingButtonsPluginDiv();
@@ -1183,6 +1149,9 @@ class Route extends Control {
                 context._hideWaitingContainer();
                 context._clearRouteResultsDetails();
                 logger.log(error.message);
+                // le calcul peut être relancé depuis les résultats (choix du mode de calcul)
+                context._showRouteForm();
+                context._showRouteError("Le calcul de l’itinéraire a échoué. Veuillez réessayer.");
                 if (bOnFailure) {
                     routeOptions.onFailure.call(context, error);
                 }
@@ -1282,7 +1251,7 @@ class Route extends Control {
     }
 
     /**
-     * this method is called by event 'change' on 'GProuteComputationSelect' tag select
+     * this method is called by event 'change' on 'GProuteComputationFastest' or 'GProuteComputationShortest' tag input
      * (cf. this._createRoutePanelFormModeChoiceComputeElement).
      * this value is saved as a parameter for the service route.
      *
@@ -1342,13 +1311,14 @@ class Route extends Control {
             return;
         }
         /* Sélecteur mode d'itinéraire inactif en mode Pieton */
-        if (value === "Pieton" && this.options.prettifyCompute === true) {
-            shortestDiv.style.display = "none";
-            exclusionFieldset.style.display = "none";
-        } else {
-            shortestDiv.style.display = "";
-            exclusionFieldset.style.display = "";
-        }
+        // le bouton des exclusions suit leur fieldset (Classic ; en DSFR, il n'est jamais affiché)
+        var exclusionsToggle = this._showRouteExclusionsElement;
+        var display = this._isRoutePrettified(value) ? "none" : "";
+        [shortestDiv, exclusionFieldset, exclusionsToggle].forEach((element) => {
+            if (element) {
+                element.style.display = display;
+            }
+        });
         this._currentTransport = value;
     }
 
@@ -1419,6 +1389,7 @@ class Route extends Control {
         this._clear();
 
         this._clearRouteInputOptions();
+        this._hideRouteError();
     }
 
     /**
@@ -1616,12 +1587,11 @@ class Route extends Control {
         });
 
         // mise à jour du controle !
-        this._formRouteContainer.className = "GPelementHidden gpf-hidden gpf-panel__content fr-modal__content";
         this._hideWaitingContainer();
-        this._resultsRouteContainer.className = "";
+        this._showRouteResults();
         /* Sélecteur mode d'itinéraire inactif en mode Pieton */
         let selectorDiv = document.getElementById("GProuteResultsMode-" + this._uid);
-        if (this._currentTransport === "Pieton" && this.options.prettifyCompute === true) {
+        if (this._isRoutePrettified(this._currentTransport)) {
             selectorDiv.style.display = "none";
         } else {
             selectorDiv.style.display = "block";
@@ -1974,7 +1944,7 @@ class Route extends Control {
     }
 
     /**
-     * this method is called by this.onRouteResetClick()
+     * this method is called by this.onRouteResetClick() and this.clean(),
      * and it clears all options inputs (reinit).
      *
      * @private
@@ -1985,53 +1955,121 @@ class Route extends Control {
         this._initComputation();
         this._initExclusions();
 
-        // set transport mode to default
-        var transportdiv;
-        if (this._currentTransport === "Pieton") {
-            transportdiv = document.getElementById("GProuteTransportPedestrian-" + this._uid);
-            if (transportdiv) {
-                transportdiv.checked = "true";
-            }
-        } else {
-            transportdiv = document.getElementById("GProuteTransportCar-" + this._uid);
-            if (transportdiv) {
-                transportdiv.checked = "true";
-            }
+        this._updateRouteInputOptions();
+    }
+
+    /**
+     * Update the inputs of the form (transport mode, computation mode
+     * and exclusions) from the current values, and show or hide
+     * the options according to the transport mode (option prettifyCompute).
+     *
+     * @private
+     */
+    _updateRouteInputOptions () {
+        // transport mode
+        var transportInput = document.getElementById(
+            (this._currentTransport === "Pieton" ? "GProuteTransportPedestrian-" : "GProuteTransportCar-") + this._uid
+        );
+        if (transportInput) {
+            transportInput.checked = true;
+            this.onRouteModeTransportChange({ target : transportInput });
         }
 
-        // set computation mode to default
-        var computationdiv = document.getElementById("GProuteComputationSelect-" + this._uid);
-        if (computationdiv) {
-            computationdiv.value = this._currentComputation;
+        // computation mode
+        var computationInput = document.getElementById(
+            (this._currentComputation === "shortest" ? "GProuteComputationShortest-" : "GProuteComputationFastest-") + this._uid
+        );
+        if (computationInput) {
+            computationInput.checked = true;
         }
 
-        // set exclusions to default
-        var tollInput = document.getElementById("GProuteExclusionsToll-" + this._uid);
-        if (tollInput) {
-            if (this._currentExclusions.indexOf("toll") !== -1) {
-                tollInput.checked = false;
-            } else {
-                tollInput.checked = true;
+        // exclusions (case cochée = passage autorisé)
+        var exclusions = {
+            toll : "GProuteExclusionsToll-",
+            tunnel : "GProuteExclusionsTunnel-",
+            bridge : "GProuteExclusionsBridge-"
+        };
+        for (var key in exclusions) {
+            var input = document.getElementById(exclusions[key] + this._uid);
+            if (input) {
+                input.checked = (this._currentExclusions.indexOf(key) === -1);
             }
         }
+    }
 
-        var tunnelInput = document.getElementById("GProuteExclusionsTunnel-" + this._uid);
-        if (tunnelInput) {
-            if (this._currentExclusions.indexOf("tunnel") !== -1) {
-                tunnelInput.checked = false;
-            } else {
-                tunnelInput.checked = true;
-            }
-        }
+    /**
+     * Option prettifyCompute : are the computation mode and the exclusions
+     * hidden for this transport mode ?
+     *
+     * @param {String} transport - transport mode ("Voiture" or "Pieton")
+     * @returns {Boolean} true if they are hidden
+     * @private
+     */
+    _isRoutePrettified (transport) {
+        return this.options.prettifyCompute === true && transport === "Pieton";
+    }
 
-        var bridgeInput = document.getElementById("GProuteExclusionsBridge-" + this._uid);
-        if (bridgeInput) {
-            if (this._currentExclusions.indexOf("bridge") !== -1) {
-                bridgeInput.checked = false;
-            } else {
-                bridgeInput.checked = true;
+    /**
+     * Display the results panel instead of the form,
+     * and move the focus to the "Modifier le calcul" button
+     * (the focused element of the form is hidden).
+     *
+     * @private
+     */
+    _showRouteResults () {
+        var hadFocus = this._formRouteContainer.contains(document.activeElement);
+        this._formRouteContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._resultsRouteContainer.classList.remove("GPelementHidden", "gpf-hidden");
+        if (hadFocus) {
+            var buttonNew = document.getElementById(this._addUID("GProuteResultsNew"));
+            if (buttonNew) {
+                buttonNew.focus();
             }
         }
+    }
+
+    /**
+     * Display the form instead of the results panel,
+     * and move the focus to the first field of the form.
+     *
+     * @private
+     */
+    _showRouteForm () {
+        var hadFocus = this._resultsRouteContainer.contains(document.activeElement);
+        this._resultsRouteContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._formRouteContainer.classList.remove("GPelementHidden", "gpf-hidden");
+        if (hadFocus) {
+            focusFirstField(this._formRouteContainer);
+        }
+    }
+
+    /**
+     * Display an error message in the form
+     *
+     * @param {String} message - message to display
+     * @private
+     */
+    _showRouteError (message) {
+        var element = document.getElementById(this._addUID("GProuteMessage"));
+        if (!element) {
+            return;
+        }
+        element.textContent = message;
+        element.classList.remove("GPelementHidden", "gpf-hidden");
+    }
+
+    /**
+     * Hide the error message of the form
+     *
+     * @private
+     */
+    _hideRouteError () {
+        var element = document.getElementById(this._addUID("GProuteMessage"));
+        if (!element) {
+            return;
+        }
+        element.textContent = "";
+        element.classList.add("GPelementHidden", "gpf-hidden");
     }
 
     /**

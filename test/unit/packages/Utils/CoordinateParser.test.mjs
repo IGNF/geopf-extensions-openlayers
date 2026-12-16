@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCoordinates, formatCoordinateLabel } from "../../src/packages/Utils/CoordinateParser.js";
+import { parseCoordinates, formatCoordinateLabel } from "../../../../src/packages/Utils/CoordinateParser.js";
 
 const EPSILON = 1e-6;
 
