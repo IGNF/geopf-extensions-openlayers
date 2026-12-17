@@ -13,6 +13,7 @@ import Logger from "../../Utils/LoggerByDefault";
 import Draggable from "../../Utils/Draggable";
 import Config from "../../Utils/Config";
 import LayerConfig from "../../Utils/LayerConfigUtils";
+import CatalogUtils from "../../Utils/CatalogUtils";
 import { sanitizeHtml } from "../../Utils/Sanitize";
 
 // import local des layers
@@ -531,27 +532,15 @@ class Catalog extends Control {
      * @return {String|null} - long layer ID or null if not found
      * @description
      * This method retrieves the long layer ID based on the provided name and service.
-     * It searches through the `layersList` object for a key that matches the pattern of "name.*service".
+     * The key "name$serviceId" must have exactly this name, and its service id
+     * must be the service, or end with ":" + service (cf. CatalogUtils.getLayerKey).
      * If a match is found, it returns the key; otherwise, it returns null.
      * @example
      * getLayerId("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "WMTS");
      * getLayerId("PLAN.IGN", "GEOPORTAIL:TMS");
      */
     getLayerId (name, service) {
-        if (!this.layersList || typeof this.layersList !== "object") {
-            return null;
-        }
-
-        var regex = new RegExp(name + ".*" + service);
-        for (const key in this.layersList) {
-            if (Object.prototype.hasOwnProperty.call(this.layersList, key)) {
-                if (regex.test(key)) {
-                    return key;
-                }
-            }
-        }
-
-        return null;
+        return CatalogUtils.getLayerKey(this.layersList, name, service);
     }
 
     /**

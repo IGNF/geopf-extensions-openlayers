@@ -84,6 +84,15 @@ test("gère les configurations du catalogue lorsque Gp.Config est absente", asyn
     assert.deepEqual(wmsConfiguration.globalConstraint, wmsEntry.globalConstraint);
     assert.deepEqual(wmsConfiguration.metadata, wmsEntry.metadata);
 
+    // WMS raster : style courant, sinon le premier style déclaré
+    const wmsRasterEntry = {
+        ...wmsEntry,
+        serviceParams : { ...wmsEntry.serviceParams, serverUrl : { default : "https://example.test/wms-r/ows" } },
+        styles : [{ name : "first-style" }, { name : "current-style", current : true }]
+    };
+    assert.equal(preview._configurationFor(wmsRasterEntry).params.styles, "current-style");
+    assert.equal(preview._configurationFor({ ...wmsRasterEntry, styles : [{ name : "first-style" }] }).params.styles, "first-style");
+
     const wfsEntry = {
         name : "feature-layer",
         service : "WFS",
