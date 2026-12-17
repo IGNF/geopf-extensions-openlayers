@@ -242,6 +242,11 @@ ou de blocage des interactions. Le texte « Hors de la zone affichée — couche
 active », associé à la case par `aria-describedby`, complète l'indication
 visuelle ; les contrastes et le focus restent perceptibles.
 
+`layer.hidden` est réservé à l'état de la recherche : le catalogue le remet à
+`false` au chargement, car la configuration peut déjà contenir ce champ
+(`hidden: true` sur certaines couches TMS). Sans cela, le contrôle croirait à une
+recherche en cours : couches masquées et tri par emprise ignoré.
+
 Cette exception concerne le filtre géographique, pas la recherche textuelle,
 dont les règles restent inchangées. La désactivation retire les classes et
 indications propres au contrôle, sans toucher à la sélection ni à la recherche.
