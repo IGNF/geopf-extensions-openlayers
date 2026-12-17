@@ -4,7 +4,7 @@ import "../../CSS/Controls/Catalog/GPFcatalog.css";
 // import OpenLayers
 import Widget from "../Widget";
 import Control from "../Control";
-import Map from "ol/Map";
+import olMap from "ol/Map";
 
 // import local
 import Utils from "../../Utils/Helper";
@@ -23,6 +23,7 @@ import GeoportalMapBox from "../../Layers/LayerMapBox";
 
 // DOM
 import CatalogDOM from "./CatalogDOM";
+import { sortLayersByPriority, getPriorityRank, getPriorityBoost, compareSearchResults } from "./CatalogPriority";
 import PanelDOM from "../PanelDOM";
 
 // Gestion des topics en local : themes et services et producteurs
@@ -115,6 +116,7 @@ const matchesAnagramSequence = (query, word) => {
  * @property {Array<string>} [search.criteria=["name","title","description"]] - Critères de recherche (champs des couches, notation pointée acceptée : "serviceParams.id").
  * @property {Array<string>} [search.fuzzyFields=["name","title"]] - Champs où les fautes de frappe et permutations de lettres sont tolérées. Les champs doivent aussi figurer dans search.criteria.
  * @property {Object<string, number>} [search.boost={title:3,name:2}] - Poids de chaque champ dans le classement des résultats.
+ * @property {number} [search.priorityBoost=0.5] - Poids de l'importance des couches (propriété "priority") dans le classement des résultats : la pertinence est multipliée par 1 + priorityBoost / priority. 0 désactive la pondération.
  * @property {boolean} [addToMap=true] - Ajoute automatiquement la couche à la carte lors de la sélection.
  * @property {Array<Categories>} [categories] - Liste des catégories et sous-catégories.
  * @property {Object} [configuration] - Configuration des sources de données.
@@ -133,7 +135,7 @@ const matchesAnagramSequence = (query, word) => {
  * @property {string} id - Identifiant unique de la catégorie.
  * @property {boolean} [producer=true] - Affiche le producteur sous le titre des couches.
  * @property {boolean} [default=false] - Indique si c'est la catégorie par défaut.
- * @property {boolean} [order=false] - Indique si les données doivent être ordonnées.
+ * @property {boolean} [order=false] - Ordre des couches : true, alphabétique sur le titre ; false, par importance (propriété "priority" : 1, 2, 3..., puis 0 ou absente) puis ordre du fichier de configuration.
  * @property {boolean} [featured=false] - Indique si les données mises en avant doivent être affichées en premier.
  * @property {boolean} [cluster=false] - **Experimental** Clusterisation de la liste des couches.
  * @property {Object|null} clusterOptions - Options de la librairie Clusterize.
@@ -158,7 +160,7 @@ const matchesAnagramSequence = (query, word) => {
  * @property {boolean} [icon] - Indique que l'on souhaite un icone de type dsfr classe pour les sections de la sous-catégorie.
  * @property {Array<Object>} [iconJson] - Liste d'icones (json) pour les sections de la sous-catégorie.
  * @property {boolean} [default=false] - Indique si c'est la sous-catégorie par défaut.
- * @property {boolean} [order=false] - Indique si les données doivent être ordonnées.
+ * @property {boolean} [order=false] - Ordre des couches : true, alphabétique sur le titre ; false, par importance (propriété "priority" : 1, 2, 3..., puis 0 ou absente) puis ordre du fichier de configuration.
  * @property {boolean} [featured=false] - Indique si les données mises en avant doivent être affichées en premier.
  * @property {boolean} [cluster=false] - **Experimental** Clusterisation de la liste des couches.
  * @property {Object|null} clusterOptions - Options de la librairie Clusterize.
@@ -318,7 +320,7 @@ class Catalog extends Control {
      * It initializes event listeners for the map and sets up the control's draggable and collapsed states.
      * It also checks for existing layers on the map and updates the control accordingly.
      * 
-     * @param {Map} map - Map instance to set for the control.
+     * @param {olMap} map - Map instance to set for the control.
      */
     setMap (map) {
         if (map) {
@@ -588,6 +590,9 @@ class Catalog extends Control {
         if (category.order) {
             // on ordonne les couches selon l'ordre alphabétique du titre
             layersCategorised = Object.values(layers).sort((a, b) => a.title.localeCompare(b.title, "fr", { sensitivity : "base" })); // object -> array
+        } else {
+            // on ordonne les couches par importance (priority), puis selon l'ordre du fichier de configuration
+            layersCategorised = sortLayersByPriority(layersCategorised);
         }
     
         // gestion du filtre des couches
@@ -698,7 +703,8 @@ class Catalog extends Control {
                 boost : {
                     title : 3,
                     name : 2
-                }
+                },
+                priorityBoost : 0.5
             },
             addToMap : true,
             categories : [
@@ -858,7 +864,7 @@ class Catalog extends Control {
          *        title : "Données",   // title of the category
          *        id : "data",         // id of the category
          *        default : true,      // if true, this category is selected by default
-         *        order : false,       // if true, the items are ordered alphabetically
+         *        order : false,       // if true, the items are ordered alphabetically, otherwise by priority
          *        featured : false,    // if true, featured items are displayed first
          *        search : false,      // if true, a search bar is displayed for this category
          *        cluster : false,     // if true, clustering is activated for this category
@@ -868,7 +874,7 @@ class Catalog extends Control {
          *               title : "Toutes les données", // title of the subcategory
          *               id : "all",                   // id of the subcategory
          *               default : true,               // if true, this subcategory is selected by default
-         *               order : false,                // if true, the items are ordered alphabetically
+         *               order : false,                // if true, the items are ordered alphabetically, otherwise by priority
          *               featured : false,             // if true, featured items are displayed first
          *               icon : true,                  // icon for the subcategory (svg or http link or dsfr class)
          *               iconJson : [],                // list of icons (json) for the sections
@@ -1574,7 +1580,7 @@ class Catalog extends Control {
     /**
      * Add events listeners on map (called by setMap)
      *
-     * @param {Map} map - map
+     * @param {olMap} map - map
      * @private
      */
     addEventsListeners (map) {
@@ -1798,7 +1804,7 @@ class Catalog extends Control {
         const layers = Object.values(this.layersList || {});
 
         // extraction du texte indexable de chaque critère, par clef de couche
-        const texts = new globalThis.Map();
+        const texts = new Map();
         for (const layer of layers) {
             const entry = {};
             for (const field of criteria) {
@@ -1839,10 +1845,10 @@ class Catalog extends Control {
         // état utilisé par la recherche approchée (champs tolérants, vocabulaire et cache des permutations)
         this._searchFuzzyFields = fuzzyFields;
         this._searchVocabulary = vocabulary;
-        this._searchFuzzyCache = new globalThis.Map();
+        this._searchFuzzyCache = new Map();
 
         // texte complet conservé pour la recherche par sous-chaîne (ex. "ign" dans "planignv2")
-        this._searchTexts = new globalThis.Map(Array.from(texts, ([key, entry]) => {
+        this._searchTexts = new Map(Array.from(texts, ([key, entry]) => {
             return [key, this._normalizeSearchText(Object.values(entry).join(" "))];
         }));
     }
@@ -1879,11 +1885,11 @@ class Catalog extends Control {
      *   - ou par sous-chaîne, sur tous les critères (ex. "ign" dans "planignv2", "photo" dans "orthophoto").
      * - Les nombres doivent correspondre exactement (ex. 25 ≠ 250).
      * @param {String} value - Saisie utilisateur.
-     * @returns {globalThis.Map<String, Number>} Score par clef de couche.
+     * @returns {Map<String, Number>} Score par clef de couche.
      * @private
      */
     _searchLayers (value) {
-        const scores = new globalThis.Map();
+        const scores = new Map();
         const query = this._normalizeSearchText(value);
         if (!this._searchIndex || !query) {
             return scores;
@@ -1921,7 +1927,10 @@ class Catalog extends Control {
         });
 
         // exécution de la recherche : chaque terme saisi doit être trouvé (ET)
-        const results = this._searchIndex.search({ combineWith : "AND", queries : queries }, { boost : boost });
+        // pondération de la pertinence par l'importance de la couche (priority)
+        const priorityBoost = this.options.search.priorityBoost;
+        const boostDocument = (key) => getPriorityBoost(this.layersList[key], priorityBoost);
+        const results = this._searchIndex.search({ combineWith : "AND", queries : queries }, { boost : boost, boostDocument : boostDocument });
         for (const result of results) {
             scores.set(result.id, result.score);
         }
@@ -1944,11 +1953,11 @@ class Catalog extends Control {
      * L'index est reconstruit à chaque recherche pour intégrer les copies montées
      * ou supprimées ; les références des fragments sont mises en cache.
      * Cela évite de rechercher chaque couche dans chaque catégorie et fragment.
-     * @returns {globalThis.Map<String, Array<HTMLElement>>} Éléments regroupés par nom de couche et service.
+     * @returns {Map<String, Array<HTMLElement>>} Éléments regroupés par nom de couche et service.
      * @private
      */
     _indexSearchElements () {
-        const elements = new globalThis.Map();
+        const elements = new Map();
         const readElements = (root) => Array.from(root.querySelectorAll("[data-layeritem] input[data-layer]"), (input) => {
             return [input.dataset.layer, input.closest("[data-layeritem]")];
         });
@@ -1978,36 +1987,42 @@ class Catalog extends Control {
 
     /**
      * Réordonne les couches de chaque liste (catégorie ou section) :
-     * par pertinence pendant une recherche, sinon dans l'ordre initial (attribut data-index).
+     * par pertinence pendant une recherche, puis par importance (priority) en cas d'égalité,
+     * sinon dans l'ordre initial (attribut data-index).
      * Seules les couches sont déplacées : l'ordre des sections n'est pas modifié.
      * En mode on-demand, les fragments stockés sont aussi triés, pour qu'une section
      * ouverte après la recherche soit déjà ordonnée.
      * Le mode clusterize n'est pas trié.
-     * @param {globalThis.Map<String, Array<HTMLElement>>} elements - Éléments HTML des couches indexés par "name:service".
-     * @param {globalThis.Map<String, Number>|null} scores - Score par clé "name:service", ou null pour l'ordre initial.
+     * @param {Map<String, Array<HTMLElement>>} elements - Éléments HTML des couches indexés par "name:service".
+     * @param {Map<String, Number>|null} scores - Score par clé "name:service", ou null pour l'ordre initial.
+     * @param {Map<String, Number>|null} [ranks] - Rang d'importance (priority) par clé "name:service".
      * @private
      */
-    _sortSearchElements (elements, scores) {
+    _sortSearchElements (elements, scores, ranks) {
         if (this.options.optimisation === "clusterize") {
             return;
         }
 
         // score de chaque élément et listes parentes concernées (DOM affiché ou fragment on-demand)
-        const elementScores = new globalThis.Map();
+        const elementScores = new Map();
+        const elementRanks = new Map();
         const parents = new Set();
         for (const [key, list] of elements) {
             const score = scores && scores.has(key) ? scores.get(key) : -1;
+            const rank = scores && ranks && ranks.has(key) ? ranks.get(key) : Infinity;
             for (const element of list) {
                 elementScores.set(element, score);
+                elementRanks.set(element, rank);
                 if (element.parentNode) {
                     parents.add(element.parentNode);
                 }
             }
         }
 
-        // tri par score décroissant, puis ordre initial en cas d'égalité
+        // tri par score décroissant, puis importance, puis ordre initial en cas d'égalité
         const initial = (element) => Number(element.dataset.index) || 0;
-        const compare = (a, b) => (elementScores.get(b) - elementScores.get(a)) || (initial(a) - initial(b));
+        const entry = (element) => ({ score : elementScores.get(element), rank : elementRanks.get(element), index : initial(element) });
+        const compare = (a, b) => compareSearchResults(entry(a), entry(b));
         for (const parent of parents) {
             const items = Array.from(parent.children).filter(child => elementScores.has(child));
             const sorted = [...items].sort(compare);
@@ -2018,7 +2033,7 @@ class Catalog extends Control {
             // Principe: on ne déplace que les éléments hors de la plus longue suite déjà bien ordonnée
             // (plus longue sous-séquence croissante des positions actuelles, dans l'ordre cible)
             // position actuelle de chaque élément dans le DOM
-            const position = new globalThis.Map(items.map((item, i) => [item, i]));
+            const position = new Map(items.map((item, i) => [item, i]));
             const tails = []; // tails[k] = indice (dans sorted) de la fin de la meilleure suite de longueur k+1
             const previous = new Array(sorted.length); // indice du précédent élément dans la sous-séquence croissante optimale se terminant à i
             // recherche de la plus longue sous-séquence croissante des positions actuelles
@@ -2068,20 +2083,22 @@ class Catalog extends Control {
         const matches = empty ? null : this._searchLayers(value);
         const elements = this._indexSearchElements();
         // scores indexés par "name:service", la clé utilisée dans le DOM
-        const scores = empty ? null : new globalThis.Map();
+        const scores = empty ? null : new Map();
+        const ranks = empty ? null : new Map();
         for (const key in this.layersList) {
             if (Object.prototype.hasOwnProperty.call(this.layersList, key)) {
                 const layer = this.layersList[key];
                 layer.hidden = !empty && !matches.has(layer.key);
                 if (!layer.hidden && scores) {
                     scores.set(`${layer.name}:${layer.service}`, matches.get(layer.key));
+                    ranks.set(`${layer.name}:${layer.service}`, getPriorityRank(layer));
                 }
                 // on met à jour pour chaque couche la visibilité
                 this.updateVisibilityFilteredLayers(layer.name, layer.service, layer.hidden, elements);
             }
         }
         // on ordonne les couches par pertinence (ordre initial si la saisie est vide)
-        this._sortSearchElements(elements, scores);
+        this._sortSearchElements(elements, scores, ranks);
         // on rend invisible les sections qui ne possède plus de couches visibles
         this.updateVisibilityFilteredSections();
     }
@@ -2092,7 +2109,7 @@ class Catalog extends Control {
      * @param {*} name - ...
      * @param {*} service  - ...
      * @param {*} hidden  - ...
-     * @param {globalThis.Map<string, Array<HTMLElement>>} [elements] - Éléments HTML des couches indexés.
+     * @param {Map<string, Array<HTMLElement>>} [elements] - Éléments HTML des couches indexés.
      * @private
      */
     updateVisibilityFilteredLayers (name, service, hidden, elements) {

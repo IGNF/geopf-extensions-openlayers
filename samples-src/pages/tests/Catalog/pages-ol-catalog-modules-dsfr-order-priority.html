@@ -1,0 +1,204 @@
+{{#extend "ol-sample-modules-dsfr-layout"}}
+
+{{#content "vendor"}}
+
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalog.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalog.js"></script>
+{{/content}}
+
+{{#content "head"}}
+        <title>Sample OpenLayers LayerCatalog - tri par priorité</title>
+{{/content}}
+
+{{#content "style"}}
+        <style>
+            div#map {
+                width: 100%;
+                height: 500px;
+                background-image:url("{{ resources }}/geoportail-waiting.gif");
+                background-position:center center;
+                background-repeat:no-repeat;
+            }
+        </style>
+{{/content}}
+
+{{#content "body"}}
+            <h2>Tri des couches du catalogue : par priorité ou par ordre alphabétique</h2>
+            <p>
+                La configuration contient une propriété <code>priority</code> par couche
+                (1 = la plus importante, puis 2, 3… ; 0 = pas importante, en fin de liste).
+                Sans <code>order</code>, le catalogue trie les couches par priorité ;
+                avec <code>order : true</code>, il les trie par ordre alphabétique.
+                Avec <code>featured : true</code>, les couches mises en avant (liste <code>featured</code> de la configuration)
+                restent en tête, dans l'ordre de cette liste, quel que soit le tri.
+                La recherche classe aussi les résultats en tenant compte de la priorité.
+            </p>
+            <fieldset class="fr-fieldset fr-mb-2w">
+                <legend class="fr-fieldset__legend">Options d'affichage des couches</legend>
+                <div class="fr-fieldset__element">
+                    <div class="fr-toggle">
+                        <input type="checkbox" class="fr-toggle__input" id="toggle-order" aria-describedby="toggle-order-hint" disabled>
+                        <label class="fr-toggle__label" for="toggle-order" data-fr-checked-label="Activé" data-fr-unchecked-label="Désactivé">
+                            Trier les couches par ordre alphabétique
+                        </label>
+                        <p class="fr-hint-text" id="toggle-order-hint">Désactivé : tri par priorité.</p>
+                    </div>
+                </div>
+                <div class="fr-fieldset__element">
+                    <div class="fr-toggle">
+                        <input type="checkbox" class="fr-toggle__input" id="toggle-featured" aria-describedby="toggle-featured-hint" checked disabled>
+                        <label class="fr-toggle__label" for="toggle-featured" data-fr-checked-label="Activé" data-fr-unchecked-label="Désactivé">
+                            Afficher en premier les couches mises en avant
+                        </label>
+                        <p class="fr-hint-text" id="toggle-featured-hint">Liste « featured » de la configuration.</p>
+                    </div>
+                </div>
+            </fieldset>
+            <p id="order-status" class="fr-text--sm" role="status" aria-live="polite"></p>
+            <!-- map -->
+            <div id="map">
+            </div>
+{{/content}}
+
+{{#content "js"}}
+            <script type="text/javascript">
+                if (window.Gp) {
+                    // activation des loggers
+                    Gp.Logger.enableAll();
+                }
+                var CONFIG_URL = "https://raw.githubusercontent.com/IGNF/geoportal-configuration/dist/dist/entreeCarto.json";
+
+                var map;
+                var catalog;
+                var config; // configuration téléchargée une seule fois
+
+                var toggleOrder = document.getElementById("toggle-order");
+                var toggleFeatured = document.getElementById("toggle-featured");
+                var status = document.getElementById("order-status");
+
+                // catégories : les propriétés "order" et "featured" sont appliquées à chaque catégorie et sous-catégorie
+                var getCategories = function (order, featured) {
+                    return [
+                        {
+                            title : "Cartes de références",
+                            id : "base",
+                            order : order,
+                            featured : featured,
+                            filter : {
+                                field : "base",
+                                value : "true"
+                            }
+                        },
+                        {
+                            title : "Toutes les cartes",
+                            id : "data",
+                            default : true,
+                            order : order,
+                            featured : featured,
+                            items : [
+                                {
+                                    title : "Tout",
+                                    default : true,
+                                    section : false,
+                                    order : order,
+                                    featured : featured,
+                                    filter : null
+                                },
+                                {
+                                    title : "Thème",
+                                    section : true,
+                                    order : order,
+                                    featured : featured,
+                                    filter : {
+                                        field : "thematic",
+                                        value : "*"
+                                    }
+                                },
+                                {
+                                    title : "Producteur",
+                                    section : true,
+                                    order : order,
+                                    featured : featured,
+                                    filter : {
+                                        field : "producer",
+                                        value : "*"
+                                    }
+                                }
+                            ]
+                        }
+                    ];
+                };
+
+                // (re)création du catalogue avec les options demandées
+                var createCatalog = function () {
+                    var order = toggleOrder.checked;
+                    var featured = toggleFeatured.checked;
+                    var collapsed = true;
+                    if (catalog) {
+                        collapsed = catalog.getCollapsed ? catalog.getCollapsed() : true;
+                        map.removeControl(catalog);
+                    }
+                    catalog = new ol.control.Catalog({
+                        position : "top-left",
+                        titlePrimary : "",
+                        size : "md",
+                        collapsed : collapsed,
+                        optimisation : "on-demand",
+                        configuration : {
+                            type : "json",
+                            // copie : le catalogue enrichit les couches de la configuration
+                            data : structuredClone(config)
+                        },
+                        categories : getCategories(order, featured)
+                    });
+                    catalog.on("catalog:loaded", function () {
+                        status.textContent = (order
+                            ? "Couches triées par ordre alphabétique"
+                            : "Couches triées par priorité")
+                            + (featured ? ", couches mises en avant en premier." : ".");
+                    });
+                    map.addControl(catalog);
+                };
+
+                var createMap = function () {
+                    // on cache l'image de chargement du Géoportail.
+                    document.getElementById("map").style.backgroundImage = "none";
+
+                    //Création de la map
+                    map = new ol.Map({
+                        target : "map",
+                        layers : [
+                            new ol.layer.Tile({
+                                source : new ol.source.OSM(),
+                                opacity : 0.5
+                            })
+                        ],
+                        view : new ol.View({
+                            center : [288074.8449901076, 6247982.515792289],
+                            zoom : 8
+                        })
+                    });
+
+                    fetch(CONFIG_URL)
+                        .then(function (response) {
+                            return response.json();
+                        })
+                        .then(function (json) {
+                            config = json;
+                            createCatalog();
+                            [toggleOrder, toggleFeatured].forEach(function (toggle) {
+                                toggle.disabled = false;
+                                toggle.addEventListener("change", createCatalog);
+                            });
+                        })
+                        .catch(function (e) {
+                            status.textContent = "Erreur de chargement de la configuration.";
+                            console.error(e);
+                        });
+                };
+
+                window.addEventListener("load", createMap);
+           </script>
+{{/content}}
+
+{{/extend}}
