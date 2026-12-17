@@ -17,8 +17,14 @@ var LayerConfigUtils = {
             }
             var key = Object.keys(config.serviceParams.serverUrl)[0]; // la 1ere par defaut
             params.url = config.serviceParams.serverUrl[key];
-            const style = config.styles && (config.styles.find((item) => item.current) || config.styles[0]);
-            params.styles = style ? style.name : "";
+            if (service === "WMS" && /\/(wms-)?v\//.test(params.url)) {
+                // WMS vecteur (ex. data.geopf.fr/wms-v/, ancien .../geoportail/v/) : style toujours vide, il n'est pas décrit dans le GetCapabilities
+                params.styles = " ";
+            } else {
+                // style courant, sinon le premier style déclaré
+                const style = config.styles && (config.styles.find((item) => item.current) || config.styles[0]);
+                params.styles = style ? style.name : "";
+            }
             params.version = config.serviceParams.version;
             const format = config.formats && (config.formats.find((item) => item.current) || config.formats[0]);
             params.format = format ? format.name : "";
