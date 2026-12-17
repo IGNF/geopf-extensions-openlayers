@@ -102,6 +102,7 @@ import Territories from "./Controls/Territories/Territories";
 import ControlList from "./Controls/ControlList/ControlList";
 import Catalog from "./Controls/Catalog/Catalog";
 import CatalogPreview from "./Controls/CatalogPreview/CatalogPreview";
+import CatalogExtentFilter from "./Controls/CatalogExtentFilter/CatalogExtentFilter";
 import ContextMenu from "./Controls/ContextMenu/ContextMenu";
 import Reporting from "./Controls/Reporting/Reporting";
 import Panoramax from "./Controls/Panoramax/Panoramax";
@@ -291,6 +292,7 @@ Ol.control.GeoportalOverviewMap = GeoportalOverviewMap;
 Ol.control.Legends = Legends;
 Ol.control.Catalog = Catalog;
 Ol.control.CatalogPreview = CatalogPreview;
+Ol.control.CatalogExtentFilter = CatalogExtentFilter;
 Ol.control.Territories = Territories;
 Ol.control.ControlList = ControlList;
 Ol.control.ContextMenu = ContextMenu;
@@ -323,6 +325,7 @@ export {
      * @see ol.control.Legends
      * @see ol.control.Catalog
      * @see ol.control.CatalogPreview
+     * @see ol.control.CatalogExtentFilter
      * @see ol.control.Territories
      * @see ol.control.ControlList
      * @see ol.control.ContextMenu

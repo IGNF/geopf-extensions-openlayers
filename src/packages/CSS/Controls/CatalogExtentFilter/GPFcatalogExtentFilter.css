@@ -1,0 +1,8 @@
+/* Contrôle CatalogExtentFilter : filtrage des couches du Catalogue par emprise */
+
+/* Ligne exclue par l'emprise, ou créée sans l'état de recherche déjà appliqué.
+   Ces classes s'ajoutent aux classes de la recherche du catalogue sans les remplacer. */
+.gpf-extentfilter-hidden,
+.gpf-extentfilter-search-sync {
+    display: none !important;
+}

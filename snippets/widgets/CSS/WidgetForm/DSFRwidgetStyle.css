@@ -1,6 +1,10 @@
-.gpf-btn-icon-widget {
-    background-image: url("img/dsfr/widget.svg");
-    background-repeat: no-repeat;
-    background-size: auto auto;
-    background-position: center center;
+/* Thème DSFR, ajouté par le build (build/webpack/extend.themes.webpack.js). */
+
+.gpf-btn-icon-widget::after {
+    -webkit-mask: url("img/dsfr/widget.svg") center no-repeat;
+    mask: url("img/dsfr/widget.svg") center no-repeat;
+}
+
+.gpf-panel__body {
+    overflow: auto;
 }

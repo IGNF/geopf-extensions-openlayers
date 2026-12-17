@@ -79,6 +79,7 @@ module.exports = (env, argv) => {
                 path.join(rootdir, "src", "packages", "CSS", "Controls/OverviewMap", "DSFRoverviewMapStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Legends", "DSFRlegendsStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Catalog", "DSFRcatalogStyle.css"),
+                path.join(rootdir, "src", "packages", "CSS", "Controls/CatalogExtentFilter", "DSFRcatalogExtentFilterStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/Territories", "DSFRterritoriesStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/ControlList", "DSFRcontrolListStyle.css"),
                 path.join(rootdir, "src", "packages", "CSS", "Controls/ContextMenu", "DSFRcontextMenuStyle.css"),

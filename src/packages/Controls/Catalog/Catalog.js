@@ -653,6 +653,17 @@ class Catalog extends Control {
         return this.container;
     }
 
+    /**
+     * Get content container : zone du catalogue contenant la recherche,
+     * les onglets et les catégories de couches.
+     * Utile aux contrôles externes associés au catalogue (ex. CatalogExtentFilter).
+     *
+     * @returns {HTMLElement|null} content container (null avant la construction du DOM)
+     */
+    getContentContainer () {
+        return this.contentCatalogContainer;
+    }
+
     // ################################################################### //
     // #################### privates methods ############################# //
     // ################################################################### //
@@ -1257,6 +1268,7 @@ class Catalog extends Control {
                 layer.service = service; // new proprerty !
                 layer.categories = []; // new property ! vide pour le moment
                 layer.key = key; // new property ! clef de la couche dans la config
+                layer.hidden = false; // état de la recherche : la valeur éventuelle de la configuration est ignorée
                 layer.producer_urls = this.createCatalogProducerLinks(layer.producer); // plus d'info
                 layer.thematic_urls = this.createCatalogThematicLinks(layer.thematic); // plus d'info
                 layer.label = this.options.layerLabel && (this.options.layerLabel !== "description" || typeof layer.description === "string")

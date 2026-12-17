@@ -79,7 +79,8 @@ test("gère les configurations du catalogue lorsque Gp.Config est absente", asyn
         defaultProjection : "EPSG:4326"
     };
     const wmsConfiguration = preview._configurationFor(wmsEntry);
-    assert.equal(wmsConfiguration.params.styles, " ");
+    // style courant, sinon le premier style déclaré (y compris pour le WMS vecteur)
+    assert.equal(wmsConfiguration.params.styles, "default-style");
     assert.equal(wmsConfiguration.params.format, "image/jpeg");
     assert.deepEqual(wmsConfiguration.globalConstraint, wmsEntry.globalConstraint);
     assert.deepEqual(wmsConfiguration.metadata, wmsEntry.metadata);

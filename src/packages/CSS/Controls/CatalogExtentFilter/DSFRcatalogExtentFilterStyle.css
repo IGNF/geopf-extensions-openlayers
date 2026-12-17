@@ -1,0 +1,27 @@
+/* Contrôle CatalogExtentFilter : thème DSFR */
+
+/* Toggle « Limiter aux couches de la zone affichée », inséré dans le catalogue */
+.gpf-catalog-extent-filter .fr-messages-group:empty,
+.gpf-catalog-extent-filter .gpf-catalog-extent-filter__message:empty {
+    display: none;
+}
+
+/* Couche sélectionnée hors de la zone affichée : grisé sans désactivation.
+   Le texte garde un contraste suffisant (gris « mention » sur fond « alt ») et le focus reste visible. */
+.gpf-extentfilter-outside {
+    background-color: var(--background-alt-grey, #f6f6f6);
+}
+
+.gpf-extentfilter-outside .catalog-layer-title,
+.gpf-extentfilter-outside .catalog-layer-producer {
+    color: var(--text-mention-grey, #666);
+}
+
+.gpf-extentfilter-outside .catalog-thumbnail-container {
+    filter: grayscale(1);
+}
+
+.gpf-extentfilter-outside-message {
+    color: var(--text-mention-grey, #666);
+    font-style: italic;
+}
