@@ -15,7 +15,7 @@
       "geoportail:legends" : [
           {
              "format" : "image/jpg",
-             "url" : "http://www.geoportail.gouv.fr/depot/fiches/test.png",
+             "url" : "https://data.geopf.fr/annexes/ressources/metadata/thumbnail/vignette-plan-ign.jpg",
              "minScaleDenominator": null
           }
       ],
