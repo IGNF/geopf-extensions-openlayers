@@ -37,6 +37,7 @@ __DATE__
   - GetFeatureInfo (mode Classic) : bouton d'activation à nouveau cliquable à la souris, croix de fermeture du panneau accessible, panneau de résultats limité à la même hauteur qu'en DSFR sans plafond de 200px, en-têtes d'accordéon sur toute la largeur avec un focus visible, marges du message d'absence de données (#633)
   - Catalog (mode Classic) : recherche par catégorie et fiches « En savoir plus » masquées tant qu'elles ne sont pas demandées, barres de recherche alignées, cases à cocher visibles et focalisables, mise en page des couches et des regroupements, vignette par défaut pour les couches sans vignette ou dont la vignette ne se charge pas, onglets passant à la ligne (#631)
   - Exemples : vignettes (LayerSwitcher, configuration du catalogue, geojson mapbox) hébergées sur data.geopf.fr au lieu de geoportail.gouv.fr (#686)
+  - Reporting (exemple iocService) : signalement envoyé au service Anomaily (POST /anomaly, en une requête, avec croquis KML et contexte de la carte pour le permalien) au lieu de l'API WordPress de geoportail.gouv.fr, URL du service surchargeable par `?anomaily=`, correction du test de projection `EPSG:4326` (#685)
 
 * 🔒 [Security]
 

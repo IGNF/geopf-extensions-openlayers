@@ -28,9 +28,15 @@
 {{#content "body"}}
             <h2>Ajout du widget Reporting avec une implementation du type iocService</h2>
             <p>
-                Cet exemple montre comment personnaliser la saisie sur la carte avec une implémentation du type iocService.<br />
-                Il est possible de personnaliser le formulaire de signalement en fonction des besoins, <br />
-                ainsi que les actions à réaliser lors de la soumission du formulaire.<br />
+                Cet exemple montre comment personnaliser l'envoi du signalement avec une implémentation du type iocService.<br />
+                Le signalement est envoyé au service <strong>Anomaily</strong> (<code>POST /anomaly</code>) :
+                métadonnées, croquis KML, centre, zoom et couches visibles de la carte (pour le permalien).<br />
+                Le service doit être lancé sans GéoCaptcha (<code>GEOCAPTCHA_ENABLED=false</code>).
+            </p>
+            <p>
+                Par défaut, le service utilisé est <code>https://cartes.gouv.fr/anomaily</code>.
+                Pour utiliser un service local, ajouter à l'URL de la page :
+                <code>?anomaily=http://localhost:3000</code>
             </p>
             <!-- map -->
             <div id="map">
@@ -91,7 +97,12 @@
             reporting.on("reporting:sending", (e) => {
                 console.log("Reporting event sending: ", e);
             });
-            reporting.setComponentService(new MyServiceAction());
+            // service Anomaily (URL surchargeable par l'URL de la page)
+            var params = new URLSearchParams(window.location.search);
+            reporting.setComponentService(new MyServiceAction({
+                url : params.get("anomaily") || "https://cartes.gouv.fr/anomaily",
+                map : map
+            }));
             map.addControl(reporting);
         };
         Gp.Services.getConfig({
