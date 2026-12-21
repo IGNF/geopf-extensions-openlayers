@@ -1,4 +1,4 @@
-import InseeSearchService from "../../Services/InseeSearchService";
+import CommuneSearchService from "../../Services/CommuneSearchService";
 import Helper from "../../Utils/Helper";
 import AbstractAdvancedSearch from "./AbstractAdvancedSearch";
 import IGNSearchService from "../../Services/IGNSearchService";
@@ -140,12 +140,13 @@ class ParcelAdvancedSearch extends AbstractAdvancedSearch {
     }
 
     /** Set the commune
-     * @param {String} [id] Commune INSEE code
-     * @param {String} [arrond] Arrondissement code
-     * @param {Obj} {serviceOptions} Service options
+     * @param {Object} [commune] Commune
+     * @param {String} [commune.id] Commune INSEE code
+     * @param {String} [commune.arrond] Arrondissement code
+     * @param {Object} [commune.serviceOptions] Service options
      */
-    setCommune ({id="", arrond="", serviceOptions}) {
-        if (this.communeId !== id) {
+    setCommune ({id="", arrond="", serviceOptions} = {}) {
+        if (this.communeId !== id || this.arrondId !== arrond) {
             const prefixInput = this.prefixInput;
 
             this.communeId = id;
@@ -204,171 +205,109 @@ class ParcelAdvancedSearch extends AbstractAdvancedSearch {
         const prefixInput = this.prefixInput;
         const sectionInput = this.sectionInput;
 
+        // Options used to fetch the cadastre
+        this._options = options;
         // Current selected commune
-        let communeName = "";
         this.communeId = "";
-        // Autocomplete selected index
-        let selectedIndex = -1;
+        this.arrondId = "";
+        this._resetCommuneState();
         let parcelIndex = -1;
 
-        // Show/hide autocomplete list
-        const showAutocomplete = (b) => {
-            if (communeName !== comCodeInput.value) {
+        // Commune search results
+        this.communeService.on("autocomplete", e => this._onCommuneResults(e));
+        this.communeService.on("error", e => this._onCommuneError(e));
+
+        // User input: reset the commune and look for communes
+        comCodeInput.addEventListener("input", () => {
+            const value = comCodeInput.value;
+            if (value !== this._communeLabel) {
+                this._communeLabel = "";
                 this.setCommune({serviceOptions : options});
             }
-            if (b !== false) {
-                // Show autocomplete only if input value matches selected commune
-                b = (communeName === comCodeInput.value);
+            this._communePendingQuery = null;
+            this._showMessage("commCode", "");
+            clearTimeout(this._communeTimeout);
+            if (!value.trim()) {
+                this.communeService.cancel();
+                this._communeSuggestions = { query : null, communes : [] };
+                this._fillCommuneList([]);
+                return;
             }
-            if (b) {
-                comCodeInput.setAttribute("aria-expanded", "true");
-                comCodeInput.setAttribute("aria-activedescendant", autocompleteList.children[selectedIndex]?.id || "");
-            } else {
-                comCodeInput.setAttribute("aria-expanded", "false");    
-                autocompleteList.children[selectedIndex]?.classList.remove("active");
-                comCodeInput.setAttribute("aria-activedescendant", autocompleteList.children[selectedIndex]?.id || "");
-                selectedIndex = -1;
-            }
-        };
-
+            this._communeTimeout = setTimeout(() => this.communeService.autocomplete(value), 300);
+        });
 
         // Keyboard navigation on autocomplete list
-        let previousValue = "";
         comCodeInput.addEventListener("keydown", e => {
-            // Prevent default behavior for navigation keys if elements are disabled
-            if (e.key === "Tab") {
-                if (!e.shiftKey                 // backward tab
-                    && comCodeInput.value       // input not empty
-                    && previousValue !== comCodeInput.value  // value not changed
-                    && prefixInput.getAttribute("disabled") === "disabled"  // prefix disabled
-                ) {
-                    e.preventDefault();
-                    comCodeInput.dispatchEvent(new Event("change"));
-                }
-            }
-            previousValue = comCodeInput.value;
-            // Autocomplete navigation
             const autoOptions = autocompleteList.children;
-            if (autoOptions.length) {
-                let index = selectedIndex;
-                switch (e.key) {
-                    case "Backspace": {
+            const expanded = comCodeInput.getAttribute("aria-expanded") === "true";
+            switch (e.key) {
+                case "ArrowDown":
+                case "ArrowUp": {
+                    if (!autoOptions.length) {
+                        break;
+                    }
+                    e.preventDefault();
+                    if (!expanded) {
+                        this._setCommuneListExpanded(true);
+                    }
+                    let index = this._communeActiveIndex + (e.key === "ArrowDown" ? 1 : -1);
+                    if (index >= autoOptions.length) {
                         index = -1;
-                        if (comCodeInput.value.length > 5) {
-                            comCodeInput.value = comCodeInput.value.slice(0,6);
-                        }
-                        break;
+                    } else if (index < -1) {
+                        index = autoOptions.length - 1;
                     }
-                    case "Escape": {
-                        index = -1;
-                        break;
-                    }
-                    case "ArrowDown": {
-                        index++;
-                        if (index >= autoOptions.length) {
-                            index = -1;
-                        }
-                        e.preventDefault();
-                        break;
-                    }
-                    case "ArrowUp": {
-                        index--;
-                        if (index < -1) {
-                            index += autoOptions.length +1;
-                        }
-                        e.preventDefault();
-                        break;
-                    }
-                    case "Enter": {
-                        if (index >= 0 && index < autoOptions.length) {
-                            autoOptions[selectedIndex]?.classList.remove("active");
-                            autoOptions[index].click();
-                            index = -1;
-                        }
-                        break;
-                    }
-                    default: {
-                        break;
-                    }
+                    this._setActiveCommuneOption(index);
+                    break;
                 }
-                if (selectedIndex !== index) {
-                    // Update selected option
-                    autoOptions[selectedIndex]?.classList.remove("active");
-                    selectedIndex = index;
-                    autoOptions[selectedIndex]?.classList.add("active");
-                    showAutocomplete(["ArrowUp", "ArrowDown"].includes(e.key));
-                    // Scroll to selected option
-                    autoOptions[selectedIndex]?.scrollIntoView({ block : "nearest" });
-                } 
+                case "Escape": {
+                    if (expanded) {
+                        e.preventDefault();
+                        this._setCommuneListExpanded(false);
+                    }
+                    break;
+                }
+                case "Enter": {
+                    // Do not submit the form: select the active option or resolve the input
+                    e.preventDefault();
+                    const option = expanded ? autoOptions[this._communeActiveIndex] : null;
+                    if (option) {
+                        option.click();
+                    } else {
+                        this._resolveCommune();
+                    }
+                    break;
+                }
+                case "Tab": {
+                    // Keep the focus until the commune is resolved (the next fields are disabled),
+                    // unless the input has already been searched without result
+                    const value = comCodeInput.value.trim();
+                    if (!e.shiftKey
+                        && value
+                        && comCodeInput.value !== this._communeLabel
+                        && value !== this._communeFailedQuery
+                    ) {
+                        e.preventDefault();
+                        this._resolveCommune();
+                    }
+                    break;
+                }
+                default: {
+                    break;
+                }
             }
         });
 
-        // Show autocomplete on input
-        comCodeInput.addEventListener("keyup", e => {
-            if (["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(e.key)) {
-                e.preventDefault();
-                return;
-            }
-            showAutocomplete(e);
+        // Show / hide the autocomplete list
+        comCodeInput.addEventListener("focus", () => {
+            this._setCommuneListExpanded(true);
         });
-        comCodeInput.addEventListener("focus", showAutocomplete);
         comCodeInput.addEventListener("blur", (e) => {
-            if (e.relatedTarget !== autocompleteList) {
-                showAutocomplete(false);
-            }
-        });
-
-        // Fomat commune name for display / postal codes
-        function formatCommune (commune, cpost) {
-            const name = `${commune.arrond || commune.code} ${commune.nom}`;
-            if (cpost && commune.codesPostaux) {
-                return `${name}, ${commune.codesPostaux.join(", ")} (postal)`;
-            } 
-            return name;
-        }
-
-        // Fetch commune data on change
-        comCodeInput.addEventListener("change", () => {
-            //check valid input
-            if (!comCodeInput.checkValidity()) {
-                this._showMessage("commCode", "Le code INSEE doit être composé de 5 caractères (chiffres ou 2A, 2B) ou le code postal de 5 chiffres.");
+            // Click on an option: handled by the option
+            if (e.relatedTarget === autocompleteList) {
                 return;
-            } else {
-                this._clearMessages();
             }
-            this._showMessage("commCode", "chargement en cours", "info");
-            this._fetchCommuneData(comCodeInput.value).then(data => {
-                this._showMessage("commCode", "");
-                // Clear previous suggestions
-                autocompleteList.innerHTML = "";
-                communeName = "";
-                if (data.length === 0) {
-                    // errror message
-                    this._showMessage("commCode", "Aucune commune ne correspond à ce code INSEE ou code postal.");
-                    this.setCommune({serviceOptions : options});
-                } else if (data.length === 1) {
-                    communeName = comCodeInput.value = formatCommune(data[0]);
-                    this.setCommune({id : data[0].code, arrond : data[0].arrond, serviceOptions : options});
-                } else {
-                    data.forEach(commune => {
-                        const type = commune.codesPostaux ? "code INSEE" : "code postal";
-                        const option = document.createElement("li");
-                        option.className = "GPautoCompleteOption";
-                        option.setAttribute("role", "option");
-                        option.id = Helper.getUid("GPautoCompleteOption-");
-                        option.title = option.textContent = formatCommune(commune, type);
-                        option.addEventListener("click", () => {
-                            communeName = comCodeInput.value = formatCommune(commune);
-                            this.setCommune({id : commune.code, arrond : commune.arrond, serviceOptions : options});
-                            showAutocomplete(false);
-                        });
-                        autocompleteList.appendChild(option);
-                    });
-                    communeName = comCodeInput.value;
-                    this.setCommune({serviceOptions : options});
-                    comCodeInput.setAttribute("aria-expanded", "true");
-                }
-            });
+            this._setCommuneListExpanded(false);
+            this._resolveCommune();
         });
 
         // Fetch sections
@@ -487,6 +426,178 @@ class ParcelAdvancedSearch extends AbstractAdvancedSearch {
     }
 
 
+    /**
+     * Réinitialise l'état de la recherche de commune (liste, propositions, requêtes en attente).
+     * @private
+     */
+    _resetCommuneState () {
+        clearTimeout(this._communeTimeout);
+        this._communeLabel = "";
+        this._communeSuggestions = { query : null, communes : [] };
+        this._communePendingQuery = null;
+        this._communeFailedQuery = null;
+        this._communeActiveIndex = -1;
+        this._fillCommuneList([]);
+    }
+
+    /**
+     * Remplit la liste des propositions de communes.
+     * @private
+     * @param {Array<CommuneResult>} communes Communes proposées
+     */
+    _fillCommuneList (communes) {
+        const autocompleteList = this.autocompleteList;
+        autocompleteList.innerHTML = "";
+        this._communeActiveIndex = -1;
+        this.comCodeInput.setAttribute("aria-activedescendant", "");
+        communes.forEach(commune => {
+            const option = document.createElement("li");
+            option.className = "GPautoCompleteOption";
+            option.setAttribute("role", "option");
+            option.setAttribute("aria-selected", "false");
+            option.id = Helper.getUid("GPautoCompleteOption-");
+            option.title = option.textContent = this.communeService.getItemTitle(commune);
+            option.addEventListener("click", () => {
+                this._selectCommune(commune);
+            });
+            autocompleteList.appendChild(option);
+        });
+        if (!communes.length) {
+            this._setCommuneListExpanded(false);
+        }
+    }
+
+    /**
+     * Affiche ou masque la liste des propositions de communes.
+     * La liste n'est affichée que si elle contient des propositions et que le champ a le focus.
+     * @private
+     * @param {Boolean} expanded Afficher la liste
+     */
+    _setCommuneListExpanded (expanded) {
+        const input = this.comCodeInput;
+        if (expanded && this.autocompleteList.children.length && document.activeElement === input) {
+            input.setAttribute("aria-expanded", "true");
+        } else {
+            input.setAttribute("aria-expanded", "false");
+            this._setActiveCommuneOption(-1);
+        }
+    }
+
+    /**
+     * Met en évidence une proposition de commune (navigation au clavier).
+     * @private
+     * @param {Number} index Index de la proposition (-1 : aucune)
+     */
+    _setActiveCommuneOption (index) {
+        const options = this.autocompleteList.children;
+        const previous = options[this._communeActiveIndex];
+        if (previous) {
+            previous.classList.remove("active");
+            previous.setAttribute("aria-selected", "false");
+        }
+        this._communeActiveIndex = index;
+        const current = options[index];
+        if (current) {
+            current.classList.add("active");
+            current.setAttribute("aria-selected", "true");
+            current.scrollIntoView({ block : "nearest" });
+        }
+        this.comCodeInput.setAttribute("aria-activedescendant", current ? current.id : "");
+    }
+
+    /**
+     * Résultat de la recherche de communes.
+     * @private
+     * @param {Object} e Événement "autocomplete" du service de recherche de communes
+     */
+    _onCommuneResults (e) {
+        // Ignore results of a previous input
+        if (e.query !== this.comCodeInput.value.trim()) {
+            return;
+        }
+        this._communeSuggestions = { query : e.query, communes : e.result };
+        if (this._communePendingQuery === e.query) {
+            this._resolveCommuneWith(e.query, e.result);
+            return;
+        }
+        this._fillCommuneList(e.result);
+        this._setCommuneListExpanded(true);
+    }
+
+    /**
+     * Erreur du service de recherche de communes.
+     * @private
+     * @param {Object} e Événement "error" du service de recherche de communes
+     */
+    _onCommuneError (e) {
+        if (e.query !== this.comCodeInput.value.trim()) {
+            return;
+        }
+        this._communePendingQuery = null;
+        this._communeSuggestions = { query : null, communes : [] };
+        this._fillCommuneList([]);
+        this._showMessage("commCode", "Une erreur est survenue lors de la récupération des données de la commune.");
+    }
+
+    /**
+     * Sélectionne une commune : affiche « Nom (code INSEE) » et charge ses feuilles cadastrales.
+     * @private
+     * @param {CommuneResult} commune Commune sélectionnée
+     */
+    _selectCommune (commune) {
+        clearTimeout(this._communeTimeout);
+        this.communeService.cancel();
+        this._communePendingQuery = null;
+        this._communeFailedQuery = null;
+        this._communeLabel = this.comCodeInput.value = this.communeService.getItemTitle(commune);
+        this._showMessage("commCode", "");
+        this._setCommuneListExpanded(false);
+        this.setCommune({ id : commune.code, arrond : commune.arrond, serviceOptions : this._options });
+    }
+
+    /**
+     * Résout la saisie (Entrée, sortie du champ) : sélectionne la première commune proposée,
+     * ou affiche un message si aucune commune ne correspond.
+     * @private
+     */
+    _resolveCommune () {
+        const input = this.comCodeInput;
+        const value = input.value.trim();
+        if (!value || input.value === this._communeLabel) {
+            return;
+        }
+        clearTimeout(this._communeTimeout);
+        // Use the current suggestions if they match the input
+        if (this._communeSuggestions.query === value) {
+            this._resolveCommuneWith(value, this._communeSuggestions.communes);
+            return;
+        }
+        if (this._communePendingQuery === value) {
+            return;
+        }
+        this._communePendingQuery = value;
+        this._showMessage("commCode", "chargement en cours", "info");
+        this.communeService.autocomplete(value);
+    }
+
+    /**
+     * Sélectionne la première commune trouvée pour une saisie, ou affiche un message d'erreur.
+     * @private
+     * @param {String} query Saisie résolue
+     * @param {Array<CommuneResult>} communes Communes trouvées
+     */
+    _resolveCommuneWith (query, communes) {
+        this._communePendingQuery = null;
+        if (communes.length) {
+            this._selectCommune(communes[0]);
+        } else {
+            this._communeFailedQuery = query;
+            this._fillCommuneList([]);
+            this.setCommune({ serviceOptions : this._options });
+            this._showMessage("commCode", "Aucune commune ne correspond à cette recherche.");
+        }
+    }
+
     /** Filter listbox options on input value
      */ 
     filterListNumber () {
@@ -526,7 +637,13 @@ class ParcelAdvancedSearch extends AbstractAdvancedSearch {
          */
         this.CLASSNAME = "ParcelAdvancedSearch";
 
-        this.insseSearchService = new InseeSearchService(options);
+        /**
+         * Service de recherche de la commune (nom, code postal ou code INSEE)
+         * @type {CommuneSearchService}
+         */
+        this.communeService = new CommuneSearchService({
+            searchOptions : options.searchOptions
+        });
     }
 
     /**
@@ -557,91 +674,15 @@ class ParcelAdvancedSearch extends AbstractAdvancedSearch {
         // Error message
         const errorDiv = document.createElement("div");
         errorDiv.className = "GPMessagesGroup fr-messages-group";
+        errorDiv.id = Helper.getUid("GPMessagesGroup-");
+        errorDiv.setAttribute("aria-live", "polite");
+        if (input) {
+            input.setAttribute("aria-describedby", errorDiv.id);
+        }
         container.appendChild(errorDiv);
 
         // container
         return container;
-    }
-
-    /**
-     * Récupère les données d'une commune via l'API geo.api.gouv.fr
-     * @private
-     * @param {String} code Code INSEE ou code postal
-     * @returns {Promise} Promesse avec les données de la commune : nom + code + codesPostaux (si codepostal))
-     */
-    async _fetchCommuneData (code) {
-        const baseURL = "https://geo.api.gouv.fr/communes";
-        const url1 = `${baseURL}?code=${code}&format=json&fields=nom,code`;
-        const url2 = `${baseURL}?codePostal=${code}&format=json&fields=nom,codesPostaux`;
-        const param ={
-            headers : {
-                "Content-Type" : "application/json",     
-            },
-        };
-        // Fetch both insee code and postal code
-        const fetchtable = [
-            fetch(url1, param),
-            fetch(url2, param),
-        ];
-        // For municipal arrondissements, fetch them too
-        if (/^75|^6900|^6938|^1300|^1301|^1320|^1321/.test(code)) {
-            fetchtable.push(
-                fetch(url1 + "&type=arrondissement-municipal", param),
-            );
-            fetchtable.push(
-                fetch(url2 + "&type=arrondissement-municipal", param),
-            );
-        }
-        // Process responses
-        return Promise.all(fetchtable).then(responses => {  
-            return Promise.all(responses.map(res => res.json())).then(json => {
-                // Handle insee code
-                if (json[2] && json[2].length) {
-                    json[2].forEach(com => {
-                        com.arrond = com.code;
-                        switch (com.code.slice(0,2)) {
-                            // Paris
-                            case "75": {
-                                com.code = "75056";
-                                break;
-                            }
-                            // Lyon
-                            case "69": {
-                                com.code = "69123";
-                                break;
-                            }
-                            // Marseille
-                            case "13": {
-                                com.code = "13055";
-                                break;  
-                            }
-                            default: {
-                                break;
-                            }
-                        }
-                    });
-                }
-                // Handle arrondissements municipaux
-                if (json[3] && json[3].length) {
-                    const arrond = json[3][0];
-                    const cpost = arrond.codesPostaux[0];
-                    if (json[1].length) {
-                        // Filter out duplicates with same postal code
-                        const filter = json[1].filter(com => com.codesPostaux.includes(cpost) >= 0);
-                        json[1] = json[1].filter(com => com.codesPostaux.includes(cpost) < 0);
-                        const com = filter.find(com => com.code !== arrond.code);
-                        if (com) {
-                            arrond.arrond = arrond.code;
-                            arrond.code = com.code;
-                        }
-                    }
-                }
-                return json[0].concat(json[1]).concat(json[2]||[]).concat(json[3]||[]);
-            });
-        }).catch(error => {
-            this._showMessage("commCode", "Une erreur est survenue lors de la récupération des données de la commune.");
-            return [];
-        });
     }
 
     /**
@@ -713,15 +754,14 @@ class ParcelAdvancedSearch extends AbstractAdvancedSearch {
         legend.appendChild(hint);
         this.inputs.push(legend);
 
-        // Code postal
+        // Commune : nom, code postal ou code INSEE
         const comCodeInput = this.comCodeInput = document.createElement("input");
         comCodeInput.className = "fr-input";
         comCodeInput.type = "text";
         comCodeInput.name = "commCode";
-        comCodeInput.pattern = "^(\\d\\d|2[A,B,a,b,0-9])\\d{3}$";
-        comCodeInput.title = "Code postal ou code INSEE";
+        comCodeInput.title = "Commune, code postal ou code INSEE de la commune";
         comCodeInput.id = Helper.getUid("ParcelAdvancedSearch-comCode-");
-        const codeDiv = this._getLabelContainer("Renseigner un lieu*", "fr-input-group", comCodeInput, "Code postal ou code INSEE");
+        const codeDiv = this._getLabelContainer("Renseigner un lieu*", "fr-input-group", comCodeInput, "Nom, code postal ou code INSEE");
 
         // Autocomplete list
         const autocompleteList = this.autocompleteList = document.createElement("ul");
@@ -835,8 +875,12 @@ class ParcelAdvancedSearch extends AbstractAdvancedSearch {
      */
     _onErase (e) {
         super._onErase(e);
-        this.setCommune();
-        this._clearMessages();
+        this.communeService.cancel();
+        this._resetCommuneState();
+        this.setCommune({ serviceOptions : this._options });
+        this.element.querySelectorAll(".GPMessagesGroup").forEach(div => {
+            div.innerHTML = "";
+        });
     }
 
 }

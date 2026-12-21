@@ -18,6 +18,7 @@ __DATE__
   - Tests : ajout des tests de rendu (#665)
   - Catalog : mode preview au survol des couches (#670)
   - Catalog : notion de filtre parent et gestion d'une sous-catégorie unique, ajout des options sectionsOpen et sectionsCollapsible (#677)
+  - SearchEngine (ParcelAdvancedSearch) : saisie de la commune par son nom, en plus du code postal et du code INSEE, avec autocomplétion (géocodage Géoplateforme, communes et arrondissements municipaux) ; propositions au format « Nom (code INSEE) » ; la commune est retenue à la sélection d'une proposition, sur Entrée ou en quittant le champ (première proposition), sinon message « Aucune commune ne correspond à cette recherche » ; nouveau service CommuneSearchService (cartes.gouv.fr-entree-carto#1359)
 
 * 🔨 [Changed]
 

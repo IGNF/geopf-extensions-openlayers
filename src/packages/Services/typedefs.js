@@ -108,6 +108,14 @@
 
 
 /**
+ * Commune résolue par la recherche.
+ * @typedef {Object} CommuneResult
+ * @property {String} nom - Nom de la commune (ou de l'arrondissement municipal).
+ * @property {String} code - Code INSEE de la commune.
+ * @property {String} [arrond] - Code INSEE de l'arrondissement municipal (Paris, Lyon, Marseille), vide sinon.
+ */
+
+/**
  * Position dans un système de coordonnées.
  * @typedef {Object} Position
  * @property {Number} x - Longitude.
