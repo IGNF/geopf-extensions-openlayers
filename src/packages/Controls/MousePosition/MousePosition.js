@@ -1580,9 +1580,9 @@ class MousePosition extends Control {
             this._setTypeUnitsPanel(type);
         }
 
-        // on simule un deplacement en mode tactile pour mettre à jour les
-        // resultats
-        if (!this._isDesktop) {
+        // on simule un deplacement en mode tactile ou en mode édition
+        // pour mettre à jour les resultats
+        if (!this._isDesktop || this.editing) {
             this.onMapMove();
         }
     }
@@ -1675,9 +1675,9 @@ class MousePosition extends Control {
         }
         this._resetUnitElements(this._currentProjectionUnits);
 
-        // on simule un deplacement en mode tactile pour mettre à jour les
-        // resultats
-        if (!this._isDesktop) {
+        // on simule un deplacement en mode tactile ou en mode édition
+        // pour mettre à jour les resultats
+        if (!this._isDesktop || this.editing) {
             this.onMapMove();
         }
     }
