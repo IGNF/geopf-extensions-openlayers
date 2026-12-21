@@ -63,6 +63,7 @@ export { default as AbstractSearchService } from "./packages/Services/AbstractSe
 export { default as DefaultSearchService } from "./packages/Services/DefaultSearchService";
 export { default as IGNSearchService } from "./packages/Services/IGNSearchService";
 export { default as InseeSearchService } from "./packages/Services/InseeSearchService";
+export { default as CommuneSearchService } from "./packages/Services/CommuneSearchService";
 
 // proj4
 export { default as Proj4 } from "proj4";
