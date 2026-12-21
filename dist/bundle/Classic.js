@@ -8,8 +8,8 @@
  * @copyright copyright (c) IGN 
  * @license AGPL-3.0
  * @author IGN
- * @version 1.0.0-beta.17-670
- * @date 11/12/2026
+ * @version 1.0.0-beta.17-686
+ * @date 21/12/2026
  *
  */
 /*!
@@ -84,5 +84,5 @@
  *            See https://raw.githubusercontent.com/proj4js/proj4js/master/LICENSE.md
  * @version   2.15.0
  */
-var Gp;(()=>{"use strict";const e={r:e=>{Object.defineProperties(e,{[Symbol.toStringTag]:{value:"Module"},__esModule:{value:!0}})}};let t={};e.r(t),Gp=t})();
+var Gp;(()=>{"use strict";var e={r:e=>Object.defineProperties(e,{[Symbol.toStringTag]:{value:"Module"},__esModule:{value:!0}})};let r={};e.r(r),Gp=r})();
 //# sourceMappingURL=Classic.js.map
