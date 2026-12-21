@@ -1485,12 +1485,9 @@ class MousePosition extends Control {
             return;
         }
 
-        var xy;
-        if (this._currentProjectionSystems.type === "Geographical") {
-            xy = [this.convert(lon), this.convert(lat)];
-        } else {
-            xy = [this.convert(lat), this.convert(lon)];
-        }
+        // le champ "Lon" porte la longitude ou X, le champ "Lat" la latitude ou Y
+        // (cf. GPdisplayCoords)
+        var xy = [this.convert(lon), this.convert(lat)];
         var xyWGS84 = olTransformProj(xy, this._currentProjectionSystems.crs, "EPSG:4326");
 
         var geoBBox = this._currentProjectionSystems.geoBBox;
@@ -1675,13 +1672,13 @@ class MousePosition extends Control {
 
         // Mise a jour des elements lebels et unites
         this._resetLabelElements(this._currentProjectionType);
-        this._resetUnitElements(this._currentProjectionUnits);
 
         // mise a jour des inputs pour les coordonnees
         if (oldProjectionUnits === "DMS" || this._currentProjectionUnits === "DMS") {
             this._resetCoordinateElements(this.options.editCoordinates, this._currentProjectionType, this._currentProjectionUnits);
             this._setEditMode(this.editing);
         }
+        this._resetUnitElements(this._currentProjectionUnits);
 
         // on simule un deplacement en mode tactile pour mettre à jour les
         // resultats
@@ -1745,10 +1742,11 @@ class MousePosition extends Control {
         extent = olTransformExtentProj(extent, "EPSG:4326", this._currentProjectionSystems.crs);
 
         // checking if value is in the right interval
-        if (coordType === "Lat" && (coord < extent[0] || coord > extent[2])) {
+        // ("Lon" : longitude ou X, "Lat" : latitude ou Y)
+        if (coordType === "Lon" && (coord < extent[0] || coord > extent[2])) {
             return false;
         }
-        if (coordType === "Lon" && (coord < extent[1] || coord > extent[3])) {
+        if (coordType === "Lat" && (coord < extent[1] || coord > extent[3])) {
             return false;
         }
 

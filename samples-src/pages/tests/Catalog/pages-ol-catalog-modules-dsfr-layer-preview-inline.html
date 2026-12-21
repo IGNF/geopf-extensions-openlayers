@@ -1,0 +1,91 @@
+{{#extend "ol-sample-modules-dsfr-layout"}}
+
+{{#content "vendor"}}
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalog.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalog.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlCatalogPreview.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlCatalogPreview.js"></script>
+{{/content}}
+
+{{#content "head"}}
+        <title>Catalogue : aperçu intégré des couches</title>
+{{/content}}
+
+{{#content "style"}}
+        <style>
+            #map {
+                width: 100%;
+                height: 500px;
+                background: center center no-repeat url("{{ resources }}/geoportal-waiting.gif");
+            }
+            #preview-log {
+                max-height: 12rem;
+                overflow: auto;
+                padding: 0.5rem;
+                font-size: 0.75rem;
+                background: var(--background-alt-grey, #f6f6f6);
+            }
+        </style>
+{{/content}}
+
+{{#content "body"}}
+        <h2>Catalogue avec aperçu intégré</h2>
+        <p>
+            Sur mobile ou sur ordinateur, ouvrez le catalogue puis appuyez sur
+            « En savoir plus sur la couche » pour afficher son aperçu dans le détail.
+            Refermez le détail pour fermer l'aperçu.
+        </p>
+        <div id="map"></div>
+        <h3>Événements de l'aperçu</h3>
+        <pre id="preview-log" aria-live="off"></pre>
+{{/content}}
+
+{{#content "js"}}
+        <script type="text/javascript">
+            function createMap() {
+                document.getElementById("map").style.backgroundImage = "none";
+                var map = new ol.Map({
+                    target : "map",
+                    layers : [
+                        new ol.layer.Tile({ source : new ol.source.OSM(), opacity : 0.5 })
+                    ],
+                    view : new ol.View({
+                        center : [288074.8449901076, 6247982.515792289],
+                        zoom : 8
+                    })
+                });
+
+                var catalog = new ol.control.Catalog({
+                    position : "top-left",
+                    optimisation : "on-demand"
+                });
+                map.addControl(catalog);
+
+                var preview = new ol.control.CatalogPreview({
+                    catalog : catalog,
+                    hoverBridge : false,
+                    collapseBridge : true,
+                    onEvent : function (evt) {
+                        var line = [evt.type, evt.layerId, evt.trigger, evt.mode || evt.code || ""]
+                            .filter(Boolean).join(" · ");
+                        var log = document.getElementById("preview-log");
+                        log.textContent = (line + "\n" + log.textContent).split("\n").slice(0, 12).join("\n");
+                    }
+                });
+                map.addControl(preview);
+
+            }
+
+            Gp.Services.getConfig({
+                customConfigFile : "{{ configurl }}",
+                callbackSuffix : "",
+                timeOut : 20000,
+                onSuccess : createMap,
+                onFailure : function (error) {
+                    console.error(error);
+                }
+            });
+        </script>
+{{/content}}
+
+{{/extend}}

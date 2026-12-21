@@ -32,6 +32,7 @@ import LocationSelector from "../LocationSelector/LocationSelector";
 import ButtonExport from "../Export/Export";
 import GeoJSONExtended from "../../Formats/GeoJSON";
 import checkDsfr from "../Utils/CheckDsfr";
+import { focusFirstField } from "../../Utils/Focus";
 
 // DOM
 import IsocurveDOM from "./IsocurveDOM";
@@ -466,13 +467,15 @@ class Isocurve extends Control {
         document.getElementById("GPlocationOrigin_1-" + this._uid).value = "";
         document.getElementById("GPlocationPoint_1-" + this._uid).style.cssText = "";
         document.getElementById("GPlocationOriginPointer_1-" + this._uid).checked = false;
-        document.getElementById("GPlocationOrigin_1-" + this._uid).className = "GPlocationOriginVisible gpf-visible";
-        document.getElementById("GPlocationOriginCoords_1-" + this._uid).className = "GPlocationOriginHidden gpf-hidden";
+        document.getElementById("GPlocationOrigin_1-" + this._uid).className = "GPlocationOriginVisible gpf-visible gpf-input fr-input";
+        document.getElementById("GPlocationOriginCoords_1-" + this._uid).className = "GPlocationOriginHidden gpf-hidden gpf-input fr-input";
         this._currentIsoResults = null;
         this.setLayer();
 
-        this._resultsIsoContainer.className = "GPelementHidden gpf-hidden";
-        this._formContainer.className = "gpf-panel__content fr-modal__content";
+        this._hideIsoError();
+        this._resultsIsoContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.remove("gpf-flex", "GPflex");
+        this._formContainer.classList.remove("GPelementHidden", "gpf-hidden", "GPisochronFormMini");
     }
 
     // ################################################################### //
@@ -941,8 +944,10 @@ class Isocurve extends Control {
 
         form.appendChild(this._createIsoPanelFormModeChoiceTransportElement(this.options.graphs));
 
+        // FIXME : doit on passer le paramètre defaultDirection ?
+        form.appendChild(this._createIsoPanelFormModeChoiceDirectionElement(this.options.directions));
+
         // form: input de saisie de la localisation (fonction de Isocurve, voir ci-dessous)
-        form.appendChild(this._createIsoPanelFormPointLabel());
         var point = this._createIsoPanelFormPointElement(map);
         form.appendChild(point);
 
@@ -962,21 +967,17 @@ class Isocurve extends Control {
         form.appendChild(typeChoice);
 
         // form: menu du choix des valeurs
-        form.appendChild(this._createIsoPanelFormLabelIsochronElement(isoChronChecked));
         form.appendChild(this._createIsoPanelFormValueIsochronElement(isoChronChecked));
-        form.appendChild(this._createIsoPanelFormLabelIsodistanceElement(isoDistChecked));
         form.appendChild(this._createIsoPanelFormValueIsodistanceElement(isoDistChecked));
-
-        // FIXME : doit on passer le paramètre defaultDirection ?
-        form.appendChild(this._createIsoPanelFormModeChoiceDirectionElement(this.options.directions));
 
         // form: menu des exclusions
         if (this.options.exclusions && (typeof this.options.exclusions === "object") && (Object.keys(this.options.exclusions).length !== 0)) {
             form.appendChild(this._createShowIsoExclusionsPictoElement());
-            var exclusion = this._createIsoPanelFormExclusionsElement();
-            exclusion.appendChild(this._createIsoPanelFormExclusionOptionsElement(this.options.exclusions));
-            form.appendChild(exclusion);
+            form.appendChild(this._createIsoPanelFormExclusionOptionsElement(this.options.exclusions));
         }
+
+        // messages d'erreur
+        form.appendChild(this._createIsoMessagesElement());
 
         // footer
         var footer = this._createIsoPanelFooterElement();
@@ -1028,6 +1029,7 @@ class Isocurve extends Control {
             tag : {
                 id : 1,
                 groupId : this._uid,
+                label : this._currentDirection === "arrival" ? "Arrivée" : "Départ",
                 markerOpts : this.options.markerOpts,
                 display : true
             },
@@ -1042,21 +1044,26 @@ class Isocurve extends Control {
             var map = self.getMap();
             if (self._originPoint._inputShowPointerContainer.checked) {
                 // au click sur l'input pour pointer sur la carte: on minimise le formulaire
-                self._formContainer.className = "GPisochronFormMini gpf-panel__content fr-modal__content";
+                self._formContainer.classList.add("GPisochronFormMini");
+                self._originPoint._container.classList.add("selected");
                 // et au clic sur la carte, on réaffichera le formulaire "normal"
-                this.listenerKey = map.on(
+                self.listenerKey = map.on(
                     "click",
                     () => {
-                        self._formContainer.className = "gpf-panel__content fr-modal__content";
+                        self._formContainer.classList.remove("GPisochronFormMini");
+                        self._originPoint._container.classList.remove("selected");
+                        olObservableUnByKey(self.listenerKey);
+                        self.listenerKey = null;
                         self.dispatchEvent(self.DRAW_END_ISOCURVE_EVENT);
                     }
                 );
             } else {
                 // si on déselectionne le pointer, on rétablit le formulaire en mode normal
-                self._formContainer.className = "gpf-panel__content fr-modal__content";
+                self._formContainer.classList.remove("GPisochronFormMini");
+                self._originPoint._container.classList.remove("selected");
                 // et on enlève l'écouteur d'évènement sur la carte
-                // map.un("click", () => { self._formContainer.className = ""; });
-                olObservableUnByKey(this.listenerKey);
+                olObservableUnByKey(self.listenerKey);
+                self.listenerKey = null;
             }
             /**
             * event triggered at the start of drawing input
@@ -1066,14 +1073,11 @@ class Isocurve extends Control {
         // click sur le label
         document.getElementById("GPlocationOriginLabel_1-" + this._uid).onclick = function () {
             self._clearGeojsonLayer();
-            self._formContainer.className = "gpf-panel__content fr-modal__content";
+            self._formContainer.classList.remove("GPisochronFormMini");
+            self._originPoint._container.classList.remove("selected");
             // on désactive l'écouteur d'événements sur la carte (pour ne pas placer un marker au clic)
-            map.un(
-                "click",
-                () => {
-                    self._formContainer.className = "gpf-panel__content fr-modal__content";
-                }
-            );
+            olObservableUnByKey(self.listenerKey);
+            self.listenerKey = null;
             self.dispatchEvent(self.DRAW_END_ISOCURVE_EVENT);
         };
         // click sur la zone de saisie
@@ -1100,8 +1104,10 @@ class Isocurve extends Control {
      */
     onIsoComputationSubmit () {
         // si on n'a pas de valeur récupérée pour notre point origine, on ne fait rien
+        this._hideIsoError();
         if (!this._originPoint || !this._originPoint.getCoordinate || !this._originPoint.getCoordinate()) {
             logger.log("[Isocurve] Missing position parameter to submit isocurve request");
+            this._showIsoError("Veuillez indiquer un point de " + (this._currentDirection.toLowerCase() === "arrival" ? "arrivée." : "départ."));
             return;
         }
 
@@ -1141,6 +1147,9 @@ class Isocurve extends Control {
         // si on n'a pas de valeur de calcul renseignée, on ne lance pas la requête.
         if (!time && !distance) {
             logger.log("[Isocurve] Missing time or distance parameter to submit isocurve request");
+            this._showIsoError(this._currentComputation.toLowerCase() === "time"
+                ? "Veuillez indiquer une durée supérieure à zéro."
+                : "Veuillez indiquer une distance supérieure à zéro.");
             return;
         }
 
@@ -1188,6 +1197,7 @@ class Isocurve extends Control {
                 // FIXME mise à jour du controle mais le service ne repond pas en 200 !?
                 context._hideWaitingContainer();
                 logger.log(error.message);
+                context._showIsoError("Le calcul de l’isochrone a échoué. Veuillez réessayer.");
                 if (bOnFailure) {
                     options.onFailure.call(context, error);
                 }
@@ -1285,12 +1295,18 @@ class Isocurve extends Control {
         if (!value) {
             return;
         }
-        if (value.toLowerCase() === "arrival") {
-            document.getElementById("GPisochronPointLabelP-" + this._uid).innerHTML = "Arrivée";
-        } else {
-            document.getElementById("GPisochronPointLabelP-" + this._uid).innerHTML = "Départ";
-        }
         this._currentDirection = value;
+        this._updateIsoDirectionLabel();
+    }
+
+    /**
+     * Update the location label to match the selected direction.
+     *
+     * @private
+     */
+    _updateIsoDirectionLabel () {
+        var label = this._currentDirection.toLowerCase() === "arrival" ? "Arrivée" : "Départ";
+        this._originPoint.setTagLabel(label);
     }
 
     /**
@@ -1425,9 +1441,73 @@ class Isocurve extends Control {
         this._currentIsoInformations = results;
 
         // mise à jour du controle !
-        this._formContainer.className = "GPelementHidden gpf-hidden gpf-panel__content fr-modal__content";
         this._hideWaitingContainer();
-        this._resultsIsoContainer.className = "gpf-flex GPflex";
+        this._showIsoResults();
+    }
+
+    /**
+     * Display the results panel instead of the form,
+     * and move the focus to the "Modifier le calcul" button
+     * (the focused element of the form is hidden).
+     *
+     * @private
+     */
+    _showIsoResults () {
+        var hadFocus = this._formContainer.contains(document.activeElement);
+        this._formContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.remove("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.add("gpf-flex", "GPflex");
+        if (hadFocus) {
+            var buttonNew = document.getElementById(this._addUID("GPisoResultsNew"));
+            if (buttonNew) {
+                buttonNew.focus();
+            }
+        }
+    }
+
+    /**
+     * Display the form instead of the results panel,
+     * and move the focus to the first field of the form.
+     *
+     * @private
+     */
+    _showIsoForm () {
+        var hadFocus = this._resultsIsoContainer.contains(document.activeElement);
+        this._resultsIsoContainer.classList.add("GPelementHidden", "gpf-hidden");
+        this._resultsIsoContainer.classList.remove("gpf-flex", "GPflex");
+        this._formContainer.classList.remove("GPelementHidden", "gpf-hidden");
+        if (hadFocus) {
+            focusFirstField(this._formContainer);
+        }
+    }
+
+    /**
+     * Display an error message in the form
+     *
+     * @param {String} message - message to display
+     * @private
+     */
+    _showIsoError (message) {
+        var element = document.getElementById(this._addUID("GPisochronMessage"));
+        if (!element) {
+            return;
+        }
+        element.textContent = message;
+        element.classList.remove("GPelementHidden", "gpf-hidden");
+    }
+
+    /**
+     * Hide the error message of the form
+     *
+     * @private
+     */
+    _hideIsoError () {
+        var element = document.getElementById(this._addUID("GPisochronMessage"));
+        if (!element) {
+            return;
+        }
+        element.textContent = "";
+        element.classList.add("GPelementHidden", "gpf-hidden");
     }
 
     /**
@@ -1571,14 +1651,17 @@ class Isocurve extends Control {
     // ################################################################### //
 
     /**
-     * this method is called by this.onShowIsoPanelClick()
-     * and it clears all elements (reinit).
+     * this method is called by this.onIsoResetClick() (Classic reset button)
+     * and by this.compute(), and it clears all elements (reinit).
+     * The panel is not cleared when it is closed : the user finds back
+     * the form (or the results) when opening it again.
      *
      * @private
      */
     _clear () {
         // clear inputs
         this._clearIsoInputs();
+        this._hideIsoError();
 
         // clear origin point (and marker)
         this._originPoint.clear();
@@ -1643,10 +1726,10 @@ class Isocurve extends Control {
                 computationdiv.checked = "true";
             }
             if (document.getElementById("GPisochronValueDist-" + this._uid)) {
-                document.getElementById("GPisochronValueDist-" + this._uid).className = "GPflexInput gpf-flex";
+                document.getElementById("GPisochronValueDist-" + this._uid).className = "fr-input-group";
             }
             if (document.getElementById("GPisochronValueChron-" + this._uid)) {
-                document.getElementById("GPisochronValueChron-" + this._uid).className = "GPelementHidden gpf-hidden";
+                document.getElementById("GPisochronValueChron-" + this._uid).className = "fr-fieldset GPelementHidden gpf-hidden";
             }
         } else {
             computationdiv = document.getElementById("GPisochronChoiceAltChron-" + this._uid);
@@ -1654,10 +1737,10 @@ class Isocurve extends Control {
                 computationdiv.checked = "true";
             }
             if (document.getElementById("GPisochronValueChron-" + this._uid)) {
-                document.getElementById("GPisochronValueChron-" + this._uid).className = "GPflexInput gpf-flex";
+                document.getElementById("GPisochronValueChron-" + this._uid).className = "fr-fieldset";
             }
             if (document.getElementById("GPisochronValueDist-" + this._uid)) {
-                document.getElementById("GPisochronValueDist-" + this._uid).className = "GPelementHidden gpf-hidden";
+                document.getElementById("GPisochronValueDist-" + this._uid).className = "fr-input-group GPelementHidden gpf-hidden";
             }
         }
 
@@ -1666,11 +1749,7 @@ class Isocurve extends Control {
         if (directionSelect) {
             directionSelect.value = this._currentDirection;
         }
-        if (directionSelect.value.toLowerCase() === "arrival") {
-            document.getElementById("GPisochronPointLabelP-" + this._uid).innerHTML = "Arrivée";
-        } else {
-            document.getElementById("GPisochronPointLabelP-" + this._uid).innerHTML = "Départ";
-        }
+        this._updateIsoDirectionLabel();
 
         // 6. set exclusions to default
         var tollInput = document.getElementById("GPisoExclusionsToll-" + this._uid);

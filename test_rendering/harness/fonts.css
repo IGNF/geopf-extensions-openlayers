@@ -1,0 +1,41 @@
+/*
+ * Polices figées pour les tests de rendu.
+ *
+ * Le thème Classic demande des polices système (Helvetica Neue, Arial, Helvetica, Verdana, Open Sans) dont la
+ * résolution dépend de la machine : les largeurs de texte (donc les captures) varieraient d'un poste à l'autre.
+ * Ces noms sont donc redéfinis ici avec Liberation Sans (métriquement compatible Arial/Helvetica, licence SIL OFL),
+ * et le serif par défaut avec Liberation Serif. Les polices du thème DSFR (Marianne) ne sont pas touchées.
+ *
+ * Cette feuille est chargée AVANT les CSS du projet : elle ne fait que fixer les polices, les règles du thème
+ * gardent la main sur tout le reste.
+ */
+@font-face { font-family: "Helvetica Neue"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Helvetica Neue"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSans-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Helvetica Neue"; font-style: italic; font-weight: normal; src: url("/harness/fonts/LiberationSans-Italic.ttf") format("truetype"); }
+@font-face { font-family: "Helvetica Neue"; font-style: italic; font-weight: bold; src: url("/harness/fonts/LiberationSans-BoldItalic.ttf") format("truetype"); }
+@font-face { font-family: "Arial"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Arial"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSans-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Arial"; font-style: italic; font-weight: normal; src: url("/harness/fonts/LiberationSans-Italic.ttf") format("truetype"); }
+@font-face { font-family: "Arial"; font-style: italic; font-weight: bold; src: url("/harness/fonts/LiberationSans-BoldItalic.ttf") format("truetype"); }
+@font-face { font-family: "Helvetica"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Helvetica"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSans-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Helvetica"; font-style: italic; font-weight: normal; src: url("/harness/fonts/LiberationSans-Italic.ttf") format("truetype"); }
+@font-face { font-family: "Helvetica"; font-style: italic; font-weight: bold; src: url("/harness/fonts/LiberationSans-BoldItalic.ttf") format("truetype"); }
+@font-face { font-family: "Verdana"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Verdana"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSans-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Verdana"; font-style: italic; font-weight: normal; src: url("/harness/fonts/LiberationSans-Italic.ttf") format("truetype"); }
+@font-face { font-family: "Verdana"; font-style: italic; font-weight: bold; src: url("/harness/fonts/LiberationSans-BoldItalic.ttf") format("truetype"); }
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSans-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Open Sans"; font-style: italic; font-weight: normal; src: url("/harness/fonts/LiberationSans-Italic.ttf") format("truetype"); }
+@font-face { font-family: "Open Sans"; font-style: italic; font-weight: bold; src: url("/harness/fonts/LiberationSans-BoldItalic.ttf") format("truetype"); }
+@font-face { font-family: "Times New Roman"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSerif-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Times New Roman"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSerif-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Times"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSerif-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Times"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSerif-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Liberation Serif"; font-style: normal; font-weight: normal; src: url("/harness/fonts/LiberationSerif-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Liberation Serif"; font-style: normal; font-weight: bold; src: url("/harness/fonts/LiberationSerif-Bold.ttf") format("truetype"); }
+
+/* police par défaut : celle qu'aurait le navigateur sans règle du thème (serif), ou Arial pour les champs de formulaire */
+html { font-family: "Times New Roman", serif; }
+button, input, select, textarea { font-family: Arial, sans-serif; }

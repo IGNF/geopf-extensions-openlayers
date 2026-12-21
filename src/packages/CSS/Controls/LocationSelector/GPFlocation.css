@@ -8,19 +8,11 @@
 
 }
 
-
-
-/* All div elements whose class attribute value begins with "GPlocationPoint" */
+/* Point de saisie (LocationSelector) : il porte les classes .GPwidget / .gpf-widget, en absolu
+   dans les deux thèmes. Intégré à un formulaire (Isocurve, Route), il doit rester dans le flux.
+   Règle commune aux thèmes, chargée avec le LocationSelector (bundle et modules). */
 [class*="GPlocationPoint"] {
   position: relative;
-}
-
-div[id^=GPlocationAutoCompleteResult] {
-  top: 45px;
-  left: 0px;
-  max-height: 140px;
-  overflow-y: auto;
-  border-top: none;
 }
 
 div[id^=GPlocationAutoCompleteList] {

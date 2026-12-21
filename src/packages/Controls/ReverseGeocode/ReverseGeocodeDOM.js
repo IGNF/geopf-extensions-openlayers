@@ -1,4 +1,5 @@
 import checkDsfr from "../Utils/CheckDsfr";
+import CopyButton from "../../UI/CopyButton";
 
 var ReverseGeocodeDOM = {
 
@@ -178,31 +179,12 @@ var ReverseGeocodeDOM = {
                 });
             }
     
-            // Copy result button
-            var copyResultButton = document.createElement("button");
-            copyResultButton.type = "button";
-            copyResultButton.id = this._addUID("GPreverseGeocodedLocationResultCopy_" + id);
-            copyResultButton.setAttribute("data-text-geolocate", div.innerHTML);
-            copyResultButton.setAttribute("title", "Copier le résultat");
-            copyResultButton.classList.add("gpf-btn-icon-copy-result", "fr-btn", "fr-btn--tertiary", "gpf-btn", "gpf-btn--tertiary", "gpf-btn-icon");
-    
-            if (copyResultButton.addEventListener) {
-                copyResultButton.addEventListener("click", function (e) {
-                    if (typeof context.onReverseGeocodingResultCopyButtonClick === "function") {
-                        context.onReverseGeocodingResultCopyButtonClick(e);
-                        copyResultButton.classList.add("GPcopiedLocation");
-                        setTimeout(() => {
-                            copyResultButton.classList.remove("GPcopiedLocation");
-                        }, 1000); 
-                    }
-                });
-            } else if (copyResultButton.attachEvent) {
-                copyResultButton.attachEvent("onclick", function (e) {
-                    if (typeof context.onReverseGeocodingResultCopyButtonClick === "function") {
-                        context.onReverseGeocodingResultCopyButtonClick(e);
-                    }
-                });
-            }
+            // Copier le texte affiché, sans les balises HTML de la description.
+            // L'utilitaire gère la copie, la coche et les annonces accessibles.
+            var copyResultButton = CopyButton.create({
+                id : this._addUID("GPreverseGeocodedLocationResultCopy_" + id),
+                text : div.textContent
+            });
             resultDiv.appendChild(div);
             resultDiv.appendChild(copyResultButton);
         }
@@ -279,14 +261,14 @@ var ReverseGeocodeDOM = {
         div.className = "GPflexInput gpf-flex gpf-flex-reverse fr-mb-1w";
 
         var label = document.createElement("label");
-        label.id = "label-recherche-par";
+        label.htmlFor = this._addUID("GPreverseGeocodingType");
         label.className = "GPlabel gpf-label fr-label";
         label.innerHTML = "Recherche par";
         label.title = "Recherche par";
         div.appendChild(label);
 
         var select = document.createElement("select");
-        select.setAttribute("aria-labelledby", "label-recherche-par");
+        select.id = this._addUID("GPreverseGeocodingType");
         select.className = "GPselect gpf-select fr-select";
         // gestionnaire d'evenement : on stocke la valeur du type de geocodage,
         // utilisé dans la requête de géocodage inverse
@@ -348,14 +330,14 @@ var ReverseGeocodeDOM = {
         div.className = "GPflexInput gpf-flex gpf-flex-reverse fr-mb-2w";
 
         var label = document.createElement("label");
-        label.id = "label-delimitation";
+        label.htmlFor = this._addUID("GPreverseGeocodingDelimitation");
         label.className = "GPlabel gpf-label fr-label";
         label.innerHTML = "Délimitation";
         label.title = "Délimitation";
         div.appendChild(label);
 
         var select = document.createElement("select");
-        select.setAttribute("aria-labelledby", "label-delimitation");
+        select.id = this._addUID("GPreverseGeocodingDelimitation");
         select.className = "GPselect gpf-select fr-select";
         // gestionnaire d'evenement : on stocke la valeur du type de délimitation,
         // et on modifie l'événement de pointage sur la carte en fonction

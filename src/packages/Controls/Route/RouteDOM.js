@@ -122,6 +122,24 @@ var RouteDOM = {
      *
      * @returns {HTMLElement} DOM element
      */
+    /**
+     * Create the error message area of the form
+     *
+     * @returns {HTMLElement} DOM element
+     */
+    _createRouteMessagesElement : function () {
+        var group = document.createElement("div");
+        group.className = "GPMessagesGroup fr-messages-group";
+        group.setAttribute("aria-live", "polite");
+
+        var message = document.createElement("p");
+        message.id = this._addUID("GProuteMessage");
+        message.className = "fr-message fr-message--error GPelementHidden gpf-hidden";
+        group.appendChild(message);
+
+        return group;
+    },
+
     _createRoutePanelFooterElement : function () {
         var container = document.createElement("div");
         container.className = "GPpanelFooter gpf-panel__footer fr-modal__footer";
@@ -130,19 +148,35 @@ var RouteDOM = {
     },
 
     /**
-     * Create Point label
+     * Create the location points fieldset.
      *
-     * @param {String} innerHTML text to display
-     * @param {Boolean} display should the label be dsiplayed?
      * @returns {HTMLElement} DOM element
      */
-    _createRoutePanelFormPointLabel : function (innerHTML, display = true) {
-        var p = document.createElement("p");
-        p.innerHTML = innerHTML;
-        var classesToAdd = !display ? " GPelementHidden gpf-hidden" : "";
-        p.className = "GProutePointLabelP gpf-label fr-label" + classesToAdd;
+    _createRoutePanelFormPointsGroupElement : function () {
+        var fieldset = document.createElement("fieldset");
+        fieldset.className = "GProutePoints fr-fieldset";
+        var legend = document.createElement("legend");
+        legend.id = this._addUID("GProutePointsLegend");
+        legend.className = "fr-fieldset__legend--regular fr-fieldset__legend fr-sr-only";
+        legend.textContent = "Départ, étapes et arrivée";
+        fieldset.setAttribute("aria-labelledby", legend.id);
+        fieldset.appendChild(legend);
+        return fieldset;
+    },
 
-        return p;
+    /**
+     * Create a location point fieldset element.
+     *
+     * @param {Boolean} display - whether to show the point
+     * @returns {HTMLElement} DOM element
+     */
+    _createRoutePanelFormPointFieldsetElement : function (display) {
+        var div = document.createElement("div");
+        div.className = "fr-fieldset__element";
+        if (!display) {
+            div.classList.add("GPelementHidden", "gpf-hidden");
+        }
+        return div;
     },
 
     /**
@@ -158,7 +192,6 @@ var RouteDOM = {
         var form = document.createElement("form");
         form.id = this._addUID("GProuteForm");
         form.className = "gpf-panel__content fr-modal__content";
-        form.setAttribute("onkeypress", "return event.keyCode != 13;"); // FIXME hack pour desactiver l'execution via 'enter' au clavier !
 
         form.addEventListener("submit", function (e) {
             logger.log(e);
@@ -168,15 +201,17 @@ var RouteDOM = {
             var points = document.getElementsByClassName(self._addUID("GPlocationPoint"));
 
             // Must have at least two origin points
-            var start = points[0].childNodes[0].id;
-            var end = points[points.length - 1].childNodes[0].id;
+            var start = points[0].querySelector(":scope > [id^='GPlocationPoint_']").id;
+            var end = points[points.length - 1].querySelector(":scope > [id^='GPlocationPoint_']").id;
             var startID = ID.index(start);
             var endID = ID.index(end);
 
+            self._hideRouteError();
             if ((document.getElementById(self._addUID("GPlocationOrigin_" + startID)).value === "" &&
                 document.getElementById(self._addUID("GPlocationOriginCoords_" + startID)).value === "") ||
                 (document.getElementById(self._addUID("GPlocationOrigin_" + endID)).value === "" &&
                     document.getElementById(self._addUID("GPlocationOriginCoords_" + endID)).value === "")) {
+                self._showRouteError("Veuillez indiquer un point de départ et un point d’arrivée.");
                 return false;
             }
 
@@ -310,9 +345,10 @@ var RouteDOM = {
     _addRouteResultsStagesValuesElement : function (points) {
         document.getElementById(this._addUID("GProuteResultsStages")).innerHTML = "";
         for (var i = 0; i < points.length; i++) {
-            var tag = points[i].childNodes[0].id;
+            var tag = points[i].querySelector(":scope > [id^='GPlocationPoint_']").id;
             var id = ID.index(tag);
-            if (document.getElementById(this._addUID("GPlocationPoint_" + id)).className === "GPflexInput GPlocationStageFlexInput gpf-flex") {
+            // départ et arrivée portent aussi fr-input-wrap : on ne compare pas toute la classe
+            if (document.getElementById(this._addUID("GPlocationPoint_" + id)).classList.contains("GPlocationStageFlexInput")) {
                 var resultStage = document.createElement("div");
                 resultStage.className = "GProuteResultsStages fr-my-1w";
                 var resultStageLabel = document.createElement("span");
@@ -386,16 +422,17 @@ var RouteDOM = {
         divMode.appendChild(select);
         container.appendChild(divMode);
 
-        var divNew = document.createElement("div");
-        divNew.id = this._addUID("GProuteResultsNew");
-        divNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary";
-        divNew.title = "Modifier le calcul";
-        divNew.addEventListener("click", function (e) {
-            document.getElementById(self._addUID("GProuteResultsPanel")).className = "GPelementHidden gpf-hidden";
-            document.getElementById(self._addUID("GProuteForm")).className = "gpf-panel__content fr-modal__content";
+        // bouton natif : la commande est utilisable au clavier
+        var buttonNew = document.createElement("button");
+        buttonNew.type = "button";
+        buttonNew.id = this._addUID("GProuteResultsNew");
+        buttonNew.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary";
+        buttonNew.title = "Modifier le calcul";
+        buttonNew.addEventListener("click", function (e) {
+            self._showRouteForm();
             self.onShowRouteResultsNewClick(e);
         });
-        container.appendChild(divNew);
+        container.appendChild(buttonNew);
 
         return container;
     },
@@ -455,7 +492,7 @@ var RouteDOM = {
         containerDuration.appendChild(labelDuration);
 
         var divDuration = document.createElement("div");
-        divDuration.id = this._addUID("GProuteResultsValueDist");
+        divDuration.id = this._addUID("GProuteResultsValueTime");
         divDuration.innerHTML = fconvert(duration);
         containerDuration.appendChild(divDuration);
 
@@ -564,11 +601,19 @@ var RouteDOM = {
             divIns.id = this._addUID("GProuteResultsDetailsInstruction_" + id);
             divIns.title = "distance : " + distance + " / " + "temps : " + fconvert(durationCumul);
             divIns.innerHTML = o.instruction;
+            // au clavier, le focus met en évidence le tronçon comme le survol
+            divIns.tabIndex = 0;
 
             divIns.addEventListener("mouseover", function (e) {
                 context.onRouteResultsDetailsMouseOver(e);
             });
             divIns.addEventListener("mouseout", function (e) {
+                context.onRouteResultsDetailsMouseOut(e);
+            });
+            divIns.addEventListener("focus", function (e) {
+                context.onRouteResultsDetailsMouseOver(e);
+            });
+            divIns.addEventListener("blur", function (e) {
                 context.onRouteResultsDetailsMouseOut(e);
             });
             divIns.addEventListener("click", function (e) {
@@ -868,22 +913,22 @@ var RouteDOM = {
         // contexte d'execution
         var context = this;
 
-        var divContainer = document.createElement("div");
+        var divContainer = document.createElement("fieldset");
         divContainer.id = this._addUID("GProuteTransportChoice");
+        divContainer.className = "fr-fieldset";
 
-        var label = document.createElement("label");
-        label.className = "GProuteModeLabel gpf-label fr-label";
-        label.innerHTML = "Choisir un mode de déplacement";
-        divContainer.appendChild(label);
+        var legend = document.createElement("legend");
+        legend.id = this._addUID("GProuteTransportLegend");
+        legend.className = "GProuteModeLabel fr-fieldset__legend--regular fr-fieldset__legend";
+        legend.textContent = "Choisir un mode de déplacement";
+        divContainer.appendChild(legend);
 
-        var divRadio = document.createElement("div");
-        divRadio.className = "gpf-radio-btn-group";
         /* jshint -W083 */
         for (var i = 0; i < transports.length; i++) {
             var transport = transports[i];
 
             var div = document.createElement("div");
-            div.className = "GProuteTransportChoice gpf-flex gpf-radio-group fr-radio-group fr-my-1w";
+            div.className = "gpf-radio-group fr-radio-group";
 
             if (transport === "Voiture") {
                 var inputCar = document.createElement("input");
@@ -909,7 +954,7 @@ var RouteDOM = {
                 div.appendChild(inputCar);
 
                 var labelCar = document.createElement("label");
-                labelCar.className = "GProuteTransportImg gpf-label fr-label";
+                labelCar.className = "GProuteTransportImg fr-label";
                 labelCar.htmlFor = this._addUID("GProuteTransportCar");
                 labelCar.title = "Voiture";
                 labelCar.innerHTML = "Voiture";
@@ -940,17 +985,18 @@ var RouteDOM = {
                 div.appendChild(inputPedestrian);
 
                 var labelPedestrian = document.createElement("label");
-                labelPedestrian.className = "GProuteTransportImg gpf-label fr-label";
+                labelPedestrian.className = "GProuteTransportImg fr-label";
                 labelPedestrian.htmlFor = this._addUID("GProuteTransportPedestrian");
                 labelPedestrian.title = "Piéton";
                 labelPedestrian.innerHTML = "Piéton";
                 div.appendChild(labelPedestrian);
             }
 
-            divRadio.appendChild(div);
+            var element = document.createElement("div");
+            element.className = "fr-fieldset__element fr-fieldset__element--inline";
+            element.appendChild(div);
+            divContainer.appendChild(element);
         }
-        divContainer.appendChild(divRadio);
-
         return divContainer;
     },
 
@@ -965,20 +1011,17 @@ var RouteDOM = {
         // contexte d'execution
         var context = this;
 
-        var divContainer = document.createElement("div");
+        var divContainer = document.createElement("fieldset");
         divContainer.id = this._addUID("GProuteComputationChoice");
-        divContainer.className = "fr-mt-2w";
+        divContainer.className = "fr-fieldset";
 
-        var label = document.createElement("label");
-        label.className = "GProuteComputationLabel gpf-label fr-label";
-        label.innerHTML = "Mode de calcul";
-        divContainer.appendChild(label);
-
-        var divRadio = document.createElement("div");
-        divRadio.className = "gpf-radio-btn-group";
+        var legend = document.createElement("legend");
+        legend.className = "fr-fieldset__legend--regular fr-fieldset__legend";
+        legend.textContent = "Mode de calcul";
+        divContainer.appendChild(legend);
 
         var div = document.createElement("div");
-        div.className = "GProuteComputationChoice gpf-flex gpf-radio-group fr-radio-group fr-my-1w";
+        div.className = "fr-radio-group";
         div.id = this._addUID("GProuteComputeFastest");
         var inputFastest = document.createElement("input");
         inputFastest.id = this._addUID("GProuteComputationFastest");
@@ -1006,10 +1049,13 @@ var RouteDOM = {
         labelFastest.title = "Plus rapide";
         labelFastest.innerHTML = "Plus rapide";
         div.appendChild(labelFastest);
-        divRadio.appendChild(div);
+        var fastestElement = document.createElement("div");
+        fastestElement.className = "fr-fieldset__element fr-fieldset__element--inline";
+        fastestElement.appendChild(div);
+        divContainer.appendChild(fastestElement);
 
         var div2 = document.createElement("div");
-        div2.className = "GProuteComputationChoice gpf-flex gpf-radio-group fr-radio-group fr-my-1w";
+        div2.className = "fr-radio-group";
         div2.id = this._addUID("GProuteComputeShortest");
         var inputShortest = document.createElement("input");
         inputShortest.id = this._addUID("GProuteComputationShortest");
@@ -1041,8 +1087,10 @@ var RouteDOM = {
         labelShortest.innerHTML = "Plus court";
         div2.appendChild(labelShortest);
 
-        divRadio.appendChild(div2);
-        divContainer.appendChild(divRadio);
+        var shortestElement = document.createElement("div");
+        shortestElement.className = "fr-fieldset__element fr-fieldset__element--inline";
+        shortestElement.appendChild(div2);
+        divContainer.appendChild(shortestElement);
 
         return divContainer;
     },
@@ -1064,6 +1112,9 @@ var RouteDOM = {
 
         var button = document.createElement("button");
         button.id = this._addUID("GPshowRouteExclusionsPicto");
+        // sinon, Entrée dans un champ du formulaire active ce bouton au lieu de lancer le calcul
+        // (même masqué en DSFR, il reste le premier bouton de soumission du formulaire)
+        button.type = "button";
         var hidden = "";
         if (checkDsfr()) {
             hidden = "GPelementHidden gpf-hidden";
@@ -1096,47 +1147,36 @@ var RouteDOM = {
     },
 
     /**
-     * Create Container to Exclusions
-     *
-     * @returns {HTMLElement} DOM element
-     */
-    _createRoutePanelFormExclusionsElement : function (prettify) {
-        var div = document.createElement("div");
-        div.id = this._addUID("GProuteExclusions");
-        div.className = "fr-mt-2w";
-
-        if (prettify) {
-            div.style.display = "none";
-        }
-        var label = document.createElement("label");
-        label.className = "GProuteExclusionsLabel fr-label";
-        label.innerHTML = "Passages autorisés";
-        div.appendChild(label);
-
-        // div.appendChild(this._createRoutePanelFormExclusionOptionsElement());
-
-        return div;
-    },
-
-    /**
      * Create Exclusions Options
      * see event !
      * FIXME event not useful
-     * @param {Object[]} exclusions - exclusions
+     * @param {Object} exclusions - exclusions
+     * @param {Boolean} prettify - option to hide exclusions for pedestrians
      *
      * @returns {HTMLElement} DOM element
      */
-    _createRoutePanelFormExclusionOptionsElement : function (exclusions) {
+    _createRoutePanelFormExclusionOptionsElement : function (exclusions, prettify) {
         // contexte d'execution
         var context = this;
 
-        var div = document.createElement("div");
-        div.className = "GProuteExclusionsOptions gpf-flex fr-checkbox-group fr-m-1w";
+        var fieldset = document.createElement("fieldset");
+        fieldset.id = this._addUID("GProuteExclusions");
+        fieldset.className = "GProuteExclusionsOptions fr-fieldset";
+        if (prettify) {
+            fieldset.style.display = "none";
+        }
+
+        var legend = document.createElement("legend");
+        legend.className = "fr-fieldset__legend--regular fr-fieldset__legend";
+        legend.textContent = "Passages autorisés";
+        fieldset.appendChild(legend);
 
         /* jshint -W083 */
         for (var value in exclusions) {
             if (exclusions.hasOwnProperty(value)) {
                 var status = exclusions[value];
+                var div = document.createElement("div");
+                div.className = "fr-checkbox-group";
                 switch (value) {
                     case "toll":
                         var inputToll = document.createElement("input");
@@ -1160,7 +1200,7 @@ var RouteDOM = {
                         div.appendChild(inputToll);
 
                         var labelToll = document.createElement("label");
-                        labelToll.className = "GProuteExclusionsOption";
+                        labelToll.className = "GProuteExclusionsOption fr-label";
                         labelToll.htmlFor = this._addUID("GProuteExclusionsToll");
                         labelToll.innerHTML = "Péages";
                         div.appendChild(labelToll);
@@ -1188,7 +1228,7 @@ var RouteDOM = {
                         div.appendChild(inputTunnel);
 
                         var labelTunnel = document.createElement("label");
-                        labelTunnel.className = "GProuteExclusionsOption";
+                        labelTunnel.className = "GProuteExclusionsOption fr-label";
                         labelTunnel.htmlFor = this._addUID("GProuteExclusionsTunnel");
                         labelTunnel.innerHTML = "Tunnels";
                         div.appendChild(labelTunnel);
@@ -1216,16 +1256,22 @@ var RouteDOM = {
                         div.appendChild(inputBridge);
 
                         var labelBridge = document.createElement("label");
-                        labelBridge.className = "GProuteExclusionsOption";
+                        labelBridge.className = "GProuteExclusionsOption fr-label";
                         labelBridge.htmlFor = this._addUID("GProuteExclusionsBridge");
                         labelBridge.innerHTML = "Ponts";
                         div.appendChild(labelBridge);
                         break;
                 }
+                if (div.querySelector("input")) {
+                    var element = document.createElement("div");
+                    element.className = "fr-fieldset__element fr-fieldset__element--inline";
+                    element.appendChild(div);
+                    fieldset.appendChild(element);
+                }
             }
         }
 
-        return div;
+        return fieldset;
     },
 
     // ################################################################### //
@@ -1261,14 +1307,12 @@ var RouteDOM = {
 
         var buttonReset = document.createElement("button");
         buttonReset.id = this._addUID("GProuteReset");
-        buttonReset.title = "Réinitialiser les paramètres";
+        // bouton d'action : ni soumission du formulaire, ni état pressé
+        buttonReset.type = "button";
         buttonReset.className = "GPresetPicto gpf-btn gpf-btn-icon-reset fr-btn fr-btn--secondary gpf-btn--secondary";
         buttonReset.title = "Réinitialiser les paramètres";
         buttonReset.setAttribute("tabindex", "0");
-        buttonReset.setAttribute("aria-pressed", false);
         buttonReset.addEventListener("click", function (e) {
-            var status = (e.target.ariaPressed === "true");
-            e.target.setAttribute("aria-pressed", !status);
             self.onRouteResetClick(e);
         });
 

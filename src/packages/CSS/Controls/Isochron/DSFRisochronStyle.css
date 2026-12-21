@@ -1,14 +1,10 @@
+dialog[id^="GPisochronPanel-"] {
+  width: 380px;
+}
+
 .gpf-btn-icon-isocurve::after {
   -webkit-mask: url("img/isochrone.svg") center no-repeat;
   mask: url("img/isochrone.svg") center no-repeat;
-}
-
-.gpf-flex-isocurve {
-    justify-content: unset;
-}
-
-.gpf-btn-icon-isocurve-reset {
-    background-position: -29px center;
 }
 
 [id^=GPisochronPanel-] p.gpf-label  {
@@ -20,26 +16,9 @@
   margin-top: 0;
 }
 
-div[id^="GPisochronChoice"] {
-  justify-content: left;
-  gap: 1em;
-}
-
-div[id^=GPisochronTransportChoice] > div {
-  margin-top: 0.5rem;
-}
-
-div[id^=GPisochronValueChron],
-div[id^=GPisochronValueDist] {
-  width: 281px;
-}
-
-.GPflexInput > input[id^="GPisochronValueChronInput2"] {
-  margin-top: 0;
-}
-
-.GPisoExclusionsOptions {
-  gap: 1rem;
+[id^="GPisochronValueChron-"] > .fr-fieldset__element {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 [id^=GPisochronForm-] > .GPpanelFooter {
@@ -64,8 +43,17 @@ div[id^=GPisochronValueDist] {
   font-weight: bold;
 }
 
-/* Reset picto */
-button[id^=GPisoReset-], div[id^=GPisoResultsNew-] {
+/* Modifier le calcul */
+button[id^=GPisoResultsNew-] {
   min-width: 2.5em;
   height: 2.5rem;
+}
+
+/* Mode Mobile */
+
+@media (max-width: 576px) {
+  /* en mode pointage, le panneau prend la hauteur de son contenu pour laisser la carte accessible */
+  .gpf-mobile-fullscreen .gpf-mobile-form.GPisochronFormMini {
+    height: auto;
+  }
 }

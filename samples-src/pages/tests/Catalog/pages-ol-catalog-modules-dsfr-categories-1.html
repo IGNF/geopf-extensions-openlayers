@@ -59,6 +59,7 @@
                         position: "top-left",
                         titlePrimary : "",
                         size : "md",
+                        optimisation : "on-demand",
                         categories : [
                             {
                                 title : "Cartes de références",
@@ -66,7 +67,20 @@
                                 filter : {
                                     field : "base",
                                     value : "true"
-                                }
+                                },
+                                items : [
+                                    {
+                                        title : "Par thématique",
+                                        section : true,
+                                        producer : false,
+                                        sectionsOpen : true,
+                                        sectionsCollapsible: false,
+                                        filter : {
+                                            field : "thematic",
+                                            value : "*"
+                                        }
+                                    }
+                                ]
                             },
                             {
                                 title : "Toutes les cartes",

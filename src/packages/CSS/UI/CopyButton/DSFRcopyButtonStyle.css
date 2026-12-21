@@ -1,0 +1,13 @@
+/* Élément UI CopyButton : thème DSFR (UI/CopyButton.js). */
+/* L'icône est dessinée par le ::after des boutons DSFR (gpf-btn--tertiary). */
+.gpf-btn-icon-copy-result:not(.GPcopiedLocation)::after {
+    -webkit-mask: url("img/copy.svg") center no-repeat;
+    mask: url("img/copy.svg") center no-repeat;
+}
+
+.gpf-btn-icon-copy-result.GPcopiedLocation::after {
+    -webkit-mask: url("img/check-fill.svg") center no-repeat;
+    mask: url("img/check-fill.svg") center no-repeat;
+    -webkit-mask-size: 70%;
+    mask-size: 70%;
+}

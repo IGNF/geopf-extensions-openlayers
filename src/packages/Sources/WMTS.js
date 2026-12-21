@@ -118,7 +118,23 @@ class WMTS extends WMTSSource {
         baseParams["I"] = x;
         baseParams["J"] = y;
 
+        // Remplacer les KVP en MAJUSCULE sans supprimer les paramètres propres au service.
         var url = this.urls[0];
+        var queryStart = url.indexOf("?");
+        if (queryStart !== -1) {
+            var existingParams = url.slice(queryStart + 1).split("&");
+            var replacedKeys = Object.keys(baseParams).map(function (key) {
+                return key.toUpperCase();
+            });
+            url = url.slice(0, queryStart);
+            var preservedParams = existingParams.filter(function (param) {
+                var key = new URLSearchParams(param).keys().next().value;
+                return key && replacedKeys.indexOf(key.toUpperCase()) === -1;
+            });
+            if (preservedParams.length) {
+                url += "?" + preservedParams.join("&");
+            }
+        }
 
         // normalyzeUrl traite le nombre 0 comme une valeur vide : convertir les nombres
         // en chaines conserve les indices de tuile (TILECOL, TILEROW) et de pixel (I, J) nuls.
