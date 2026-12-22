@@ -403,34 +403,54 @@ class Catalog extends Control {
 
     /**
      * Add a layer config
-     * This method processes a configuration object containing layer definitions.
-     * 
-     * @param {Config} conf conf
+     * This method merges a partial layers configuration (object indexed by layer key,
+     * ex. "NAME$GEOPORTAIL:OGC:WFS") into the catalog, then rebuilds the catalog content.
+     * Invalid layers are ignored (cf. checkConfigLayers).
+     * The order of layers in each category is set by the category options (order, featured).
+     *
+     * @param {Object<String, Object>} conf - Layers configuration, indexed by layer key.
+     * @example
+     * catalog.addLayerConfig({
+     *     "BDTOPO_V3:departement$GEOPORTAIL:OGC:WFS" : {
+     *         name : "BDTOPO_V3:departement",
+     *         title : "BDTOPO : Départements",
+     *         serviceParams : { id : "GEOPORTAIL:OGC:WFS" }
+     *     }
+     * });
      */
     addLayerConfig (conf) {
-        for (const key in conf) {
-            if (Object.prototype.hasOwnProperty.call(conf, key)) {
-                const layer = conf[key];
-                if (layer.serviceParams) {
-                    // si la couche a bien une configuration valide liée au service
-                    var service = layer.serviceParams.id.split(":").slice(-1)[0]; // beurk!
-                    layer.service = service; // new proprerty !
-                    layer.categories = []; // new property ! vide pour le moment
-                    layer.producer_urls = this.createCatalogLinks("producer", layer.producer); // plus d'info
-                    layer.thematic_urls = this.createCatalogLinks("thematic", layer.thematic); // plus d'info
-                    this.layersList[key] = layer;
-                }
+        if (!conf || typeof conf !== "object" || Array.isArray(conf)) {
+            logger.error("Invalid configuration: layers must be an object.");
+            return;
+        }
+        // contrôle et normalisation des couches (service, key, categories, liens...)
+        // les couches invalides sont retirées de conf
+        this.checkConfigLayers(conf);
+
+        // fusion avec la liste des couches existantes
+        if (!this.layersList || typeof this.layersList !== "object") {
+            this.layersList = {};
+        }
+        Object.assign(this.layersList, conf);
+
+        // l'appartenance aux catégories est recalculée à la reconstruction
+        for (const key in this.layersList) {
+            if (Object.prototype.hasOwnProperty.call(this.layersList, key)) {
+                this.layersList[key].categories = [];
             }
         }
+
         // clean container
-        var element = document.getElementById("GPcatalogContainerTabs");
+        var element = this.contentCatalogContainer.querySelector("#GPcatalogContainerTabs");
         if (element) {
             element.remove();
         }
-        // on reordonne la liste
-        this.layersList.sort((a, b) => a.title.localeCompare(b.title, "fr", { sensitivity : "base" }));
         // on va recréer le container
-        this.createCatalogContentEntries(this.layersList);
+        // (tri et mise en avant sont appliqués par catégorie dans getLayersByCategory)
+        this.createCatalogContentEntries(Object.assign({}, this.configData, {
+            layers : this.layersList,
+            featured : this.featuredLayersList
+        }));
     }
 
     /**
@@ -799,8 +819,8 @@ class Catalog extends Control {
         this.configData = {};
 
         /**
-         * specify all list of layers (configuration service)
-         * @type {Array<Object>}
+         * specify all list of layers (configuration service), indexed by layer key
+         * @type {Object<string, Object>}
          */
         this.layersList = {};
 
