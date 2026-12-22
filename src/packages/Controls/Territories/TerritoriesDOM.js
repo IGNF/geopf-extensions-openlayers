@@ -1,4 +1,5 @@
 import Sortable from "sortablejs";
+import checkDsfr from "../Utils/CheckDsfr";
 
 const stringToHTML = (str) => {
     var support = function () {
@@ -148,6 +149,11 @@ var TerritoriesDOM = {
         var idToggle = "gpf-territories-toggle-messages";
         var idBtnApply = "gpf-territories-apply-id";
 
+        // Classic : bouton d'action du socle (GPsubmit), sans soumission
+        var classic = !checkDsfr();
+        var applyClassic = classic ? " GPsubmit" : "";
+        var applyType = classic ? "type=\"button\"" : "";
+
         var strContainer = `
         <div class="fr-ml-auto">
             <button type="button" 
@@ -197,8 +203,8 @@ var TerritoriesDOM = {
                 </fieldset>
                 <fieldset class="fr-fieldset">
                     <button 
-                        id="${idBtnApply}" 
-                        class="gpf-button gpf-button fr-btn fr-btn--tertiary" 
+                        id="${idBtnApply}" ${applyType}
+                        class="gpf-button gpf-button fr-btn fr-btn--tertiary${applyClassic}" 
                         aria-describedby="gpf-territories-apply-id-messages">Appliquer</button>
                     <div class="fr-messages-group" id="gpf-territories-apply-id-messages" aria-live="polite"></div>
                 </fieldset>
@@ -235,6 +241,10 @@ var TerritoriesDOM = {
                 e.target.ariaExpanded = !(e.target.ariaExpanded === "true");
                 var button = document.getElementById(idButton);
                 button.click();
+                if (classic) {
+                    // Classic : le focus revient sur le bouton qui a ouvert le volet
+                    button.focus();
+                }
             });
         }
 
@@ -308,6 +318,7 @@ var TerritoriesDOM = {
                 } else {
                     collapse.classList.add("gpf-visible");
                     collapse.classList.remove("gpf-hidden");
+                    self._focusTerritoriesViewsClassic();
                 }
                 self.onShowTerritoriesViewsClick(e);
             });
@@ -325,12 +336,27 @@ var TerritoriesDOM = {
                 } else {
                     collapse.classList.add("gpf-visible");
                     collapse.classList.remove("gpf-hidden");
+                    self._focusTerritoriesViewsClassic();
                 }
                 self.onShowTerritoriesViewsClick(e);
             });
         }
 
         return button;
+    },
+
+    /**
+     * Classic : le bouton d'ouverture des vues est masqué par le volet,
+     * le focus passe sur le bouton de retour du volet
+     */
+    _focusTerritoriesViewsClassic : function () {
+        if (checkDsfr()) {
+            return;
+        }
+        var back = document.getElementById("gpf-territories-views-back-button-id");
+        if (back) {
+            back.focus();
+        }
     },
 
     _createTerritoriesPanelMenuViewsElement : function (title) {
@@ -348,6 +374,10 @@ var TerritoriesDOM = {
         var inputId = "gpf-territories-views-input-id";
         var formId = "gpf-territories-views-form-id";
         var submitId = "gpf-territories-views-submit-id";
+
+        // Classic : bouton d'action du socle (GPsubmit)
+        var classic = !checkDsfr();
+        var submitClassic = classic ? " GPsubmit" : "";
 
         var strContainer = `
         <div>
@@ -383,7 +413,7 @@ var TerritoriesDOM = {
                     </div>
                 </fieldset>
             </form>
-            <input type="submit" id="${submitId}" value="Ajouter" class="fr-btn">
+            <input type="submit" id="${submitId}" value="Ajouter" class="fr-btn${submitClassic}">
             <hr class="fr-m-1v"/>
         </div>
         `;
@@ -413,6 +443,10 @@ var TerritoriesDOM = {
                     return;
                 }
                 button.setAttribute("aria-pressed", "false");
+                if (classic) {
+                    // Classic : le focus revient sur le bouton qui a ouvert le volet
+                    button.focus();
+                }
                 // reinit 
                 var input = document.getElementById(inputId);
                 if (input) {
@@ -552,7 +586,12 @@ var TerritoriesDOM = {
             var thumbnail = o.thumbnail || DefaultImage;
             var iconDiv = "";
             var icon = o.icon || DefaultImage;
-            if (icon.startsWith("fr-icon-")) {
+            // Classic : le nom est un bouton natif (tuile utilisable au clavier),
+            // les images sont décoratives et une icône DSFR n'est pas un bouton imbriqué
+            var classic = !checkDsfr();
+            if (classic && icon.startsWith("fr-icon-")) {
+                iconDiv = `<span class="${icon}" aria-hidden="true"></span>`;
+            } else if (icon.startsWith("fr-icon-")) {
                 iconDiv = `
                 <button 
                     type="button" 
@@ -560,24 +599,28 @@ var TerritoriesDOM = {
                 </button>`;
             } else {
                 iconDiv = `
-                <svg>       
+                <svg ${classic ? "aria-hidden=\"true\"" : ""}>       
                     <image id="icon-${o.id}" xlink:href="${icon}" style="width:100%;"/>    
                 </svg>`;
             }
             var id = o.id.toLowerCase();
+            var title = classic ?
+                `<button type="button" class="gpf-tile__button" title="${o.description}">${o.title}</button>` :
+                `<label class="gpf-label fr-label" title="${o.description}">${o.title}</label>`;
+            var alt = classic ? "alt=\"\"" : "";
             // tile dsfr
             var entry = stringToHTML(`
             <div class="gpf-tile fr-tile fr-tile--sm">
                 <div class="fr-tile__body">
                     <div class="fr-tile__content">
                         <p class="fr-tile__title">
-                            <label class="gpf-label fr-label" title="${o.description}">${o.title}</label>
+                            ${title}
                         </p>
                     </div>
                 </div>
                 <div class="gpf-tile__header fr-tile__header">
                     <div class="fr-tile__pictogram fr-tile__thumbnail">
-                        <img id="thumbnail-${o.id}" src="${thumbnail}" width="100%" height="100%" title="${o.description}"/>
+                        <img id="thumbnail-${o.id}" src="${thumbnail}" width="100%" height="100%" title="${o.description}" ${alt}/>
                     </div>
                     <div class="fr-tile__pictogram fr-tile__icon fr-tile__icon--${id}">
                         ${iconDiv}
@@ -601,6 +644,9 @@ var TerritoriesDOM = {
         
         var buttonId = "gpf-territories-view-entry-button-id-" + o.id;
         if (o) {
+            // Classic : nom accessible du bouton de suppression
+            var removeLabel = !checkDsfr() ?
+                `aria-label="Supprimer ${o.title}" title="Supprimer ${o.title}"` : "";
             var entry = stringToHTML(`
             <div class="gpf-panel__views_territories-listview-entry draggable-territories-view">
                 <!-- ${o.title} -->
@@ -610,7 +656,7 @@ var TerritoriesDOM = {
                 </div>
                 <button 
                     id="${buttonId}" 
-                    type="button" 
+                    type="button" ${removeLabel}
                     class="fr-btn fr-btn--sm fr-btn--icon-left fr-btn--tertiary-no-outline gpf-btn gpf-btn-icon-territories-remove gpf-btn--tertiary"></button>
             </div>
             `);
