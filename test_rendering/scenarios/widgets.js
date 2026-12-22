@@ -369,8 +369,6 @@ export default [
     }),
     panelWidget({
         id : "territories",
-        // le thème Classic masque ce widget (display:none dans GPFterritories*.css)
-        themes : ["dsfr"],
         label : "Territoires",
         control : "Territories",
         options : { 
