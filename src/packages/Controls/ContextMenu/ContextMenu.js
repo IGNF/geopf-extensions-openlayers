@@ -266,6 +266,13 @@ class ContextMenu extends Control {
         }
     }
 
+    /**
+     * Classic : ferme le menu ou le panneau avec la touche Échap
+     *
+     * @param {HTMLElement} element - Élément qui reçoit les événements clavier.
+     * @param {Function} close - Fonction de fermeture appelée sur Échap.
+     * @private
+     */
     _onEscapeClassic (element, close) {
         element.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
@@ -275,6 +282,12 @@ class ContextMenu extends Control {
         });
     }
 
+    /**
+     * Classic : identifie le menu ol-contextmenu, lui applique les styles
+     * du socle (GPwidget) et le rend fermable au clavier
+     *
+     * @private
+     */
     _initClassicContextMenu () {
         const menu = this.contextmenu.element;
         menu.id = this._addUID("GPcontextMenu");
@@ -282,6 +295,15 @@ class ContextMenu extends Control {
         this._onEscapeClassic(menu, () => this.contextmenu.closeMenu());
     }
 
+    /**
+     * Classic : options gutter et plein écran mobile du conteneur, nom et
+     * fermeture au clavier du panneau, bouton « Actions au centre de la carte »
+     *
+     * @param {HTMLElement} container - Conteneur principal du widget.
+     * @param {HTMLElement} panel - Panneau d'informations (dialog).
+     * @param {HTMLElement} header - En-tête du panneau (PanelDOM).
+     * @private
+     */
     _initClassicContainer (container, panel, header) {
         container.classList.add("gpf-widget-button", "gpf-mobile-fullscreen");
         if (this.options.gutter === false) {

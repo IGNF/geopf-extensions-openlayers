@@ -27,8 +27,8 @@ button[id^=GPcollapsePointInfo_ID_] {
     width: 100%;
     height: 100%;
     background-color: #fff;
-    -webkit-mask: url("../LayerSwitcher/img/dsfr/context.svg") center / 20px no-repeat;
-    mask: url("../LayerSwitcher/img/dsfr/context.svg") center / 20px no-repeat;
+    -webkit-mask: url("./img/context.svg") center / 20px no-repeat;
+    mask: url("./img/context.svg") center / 20px no-repeat;
     pointer-events: none;
 }
 
