@@ -1,0 +1,167 @@
+{{#extend "ol-sample-modules-layout"}}
+
+{{#content "vendor"}}
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlGeoportalZoom.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlGeoportalZoom.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlGeoportalFullScreen.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlGeoportalFullScreen.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlGeoportalOverviewMap.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlGeoportalOverviewMap.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlMeasureLength.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlMeasureLength.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlMeasureArea.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlMeasureArea.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlControlList.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlControlList.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlLayerSwitcher.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlLayerSwitcher.js"></script>
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlLayers.js"></script>
+{{/content}}
+
+{{#content "head"}}
+        <title>Sample OpenLayers Zoom (Classic)</title>
+{{/content}}
+
+{{#content "style"}}
+        <style>
+            div#map {
+                width: 100%;
+                height: 520px;
+                background-image:url("{{ resources }}/geoportail-waiting.gif");
+                background-position:center center;
+                background-repeat:no-repeat;
+            }
+            output {
+                display: block;
+                min-height: 1.5em;
+                margin: 8px 0 24px;
+                font-family: monospace;
+            }
+        </style>
+{{/content}}
+
+{{#content "body"}}
+            <h2>Zoom en mode Classic, limites de zoom et intégration aux autres contrôles</h2>
+            <p>
+                Les boutons « Zoomer » (+) et « Dézoomer » (−) sont en haut à gauche, au-dessus de la mesure de
+                longueur. Ils s'utilisent à la souris ou au clavier (Tab, puis Entrée ou Espace) avec un focus visible.
+                La vue est bornée entre les niveaux 5 et 8 : à une limite, le bouton reste actif (comportement natif
+                d'OpenLayers, identique en mode DSFR) et un nouveau clic ne change plus le zoom.
+                Le niveau de zoom et les événements <code>zoom:in</code> / <code>zoom:out</code> s'affichent sous la carte.
+            </p>
+            <p>
+                Les autres coins portent le plein écran, la vue d'ensemble, la liste des widgets (avec la mesure de surface)
+                et le gestionnaire de couches : vérifier l'absence de chevauchement, sur ordinateur et sur mobile,
+                y compris en plein écran. La case ci-dessous recrée le zoom avec l'option <code>gutter : false</code> :
+                le zoom et la mesure de longueur forment alors un seul bloc (coins carrés et filet à la jonction),
+                comme en mode DSFR.
+            </p>
+            <p>
+                <input type="checkbox" id="no-gutter">
+                <label for="no-gutter">Zoom sans gouttière (<code>gutter : false</code>)</label>
+            </p>
+            <div id="map"></div>
+            <output id="log" aria-live="polite"></output>
+{{/content}}
+
+{{#content "js"}}
+    <script>
+        var map;
+        var zoom;
+        var measure;
+        var output = document.getElementById("log");
+        var lastEvent = "";
+
+        // niveau de zoom courant, et limite atteinte le cas échéant
+        var showZoom = function () {
+            var view = map.getView();
+            var level = view.getZoom();
+            var limit = "";
+            if (level >= view.getMaxZoom()) {
+                limit = " (maximum atteint)";
+            } else if (level <= view.getMinZoom()) {
+                limit = " (minimum atteint)";
+            }
+            output.textContent = (lastEvent ? lastEvent + " — " : "") + "zoom : " + level.toFixed(2) + limit;
+        };
+
+        // (re)crée le zoom puis la mesure de longueur, pour garder leur ordre dans le coin
+        var addZoom = function (gutter) {
+            if (zoom) {
+                map.removeControl(zoom);
+                map.removeControl(measure);
+            }
+            zoom = new ol.control.GeoportalZoom({
+                position : "top-left",
+                gutter : gutter
+            });
+            ["zoom:in", "zoom:out"].forEach(function (type) {
+                zoom.on(type, function () {
+                    lastEvent = type;
+                });
+            });
+            map.addControl(zoom);
+            measure = new ol.control.MeasureLength({
+                position : "top-left"
+            });
+            map.addControl(measure);
+        };
+
+        var createMap = function () {
+            document.getElementById("map").style.backgroundImage = "none";
+
+            map = new ol.Map({
+                target : "map",
+                view : new ol.View({
+                    center : [288074.8449901076, 6247982.515792289],
+                    zoom : 6,
+                    minZoom : 5,
+                    maxZoom : 8
+                })
+            });
+            map.addLayer(new ol.layer.GeoportalWMTS({
+                layer : "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2"
+            }));
+
+            addZoom(true);
+
+            map.addControl(new ol.control.GeoportalFullScreen({
+                position : "top-right"
+            }));
+            map.addControl(new ol.control.GeoportalOverviewMap({
+                position : "bottom-left"
+            }));
+            map.addControl(new ol.control.MeasureArea({
+                position : "bottom-right",
+                listable : true
+            }));
+            map.addControl(new ol.control.ControlList({
+                position : "bottom-right",
+                sortable : true
+            }));
+            map.addControl(new ol.control.LayerSwitcher({
+                options : {
+                    position : "top-right"
+                }
+            }));
+
+            map.on("moveend", showZoom);
+            showZoom();
+
+            document.getElementById("no-gutter").addEventListener("change", function (e) {
+                addZoom(!e.target.checked);
+            });
+        };
+
+        Gp.Services.getConfig({
+            customConfigFile : "{{ configurl }}",
+            callbackSuffix : "",
+            timeOut : 20000,
+            onSuccess : createMap,
+            onFailure : (e) => {
+                console.error(e);
+            }
+        });
+    </script>
+{{/content}}
+{{/extend}}
