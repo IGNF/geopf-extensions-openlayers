@@ -323,6 +323,32 @@
   background-color: rgba(0,60,136,0.7);
 }
 
+/* alignement en haut : sur la ligne de base, les boutons inline-block laissent un
+   interstice de 1px dès qu'une de leurs bordures change */
+.gpf-widget-button > .gpf-btn-icon {
+  vertical-align: top;
+}
+
+/*
+ * deux boutons empilés en un bloc : « Zoomer » / « Dézoomer », et option gutter:false
+ * (classe gpf-button-no-gutter) comme en DSFR (DSFRgeneralWidget.css). Les boutons
+ * Classic étant déjà accolés, il suffit d'équarrir les coins qui se touchent et de
+ * remplacer les deux bordures par un filet.
+ */
+.GPzoomOut,
+.gpf-button-no-gutter + .gpf-widget-button > .gpf-btn-icon {
+  border-top: 1px solid rgba(255, 255, 255, 0.4);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.GPzoomIn,
+.gpf-button-no-gutter:has(+ .gpf-widget-button) > .gpf-btn-icon {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 /****************/
 /* Calc waiting */
 /****************/
