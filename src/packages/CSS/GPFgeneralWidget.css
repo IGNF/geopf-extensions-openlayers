@@ -323,6 +323,28 @@
   background-color: rgba(0,60,136,0.7);
 }
 
+/*
+ * option gutter:false (classe gpf-button-no-gutter) : le bouton forme un bloc avec le
+ * bouton du widget suivant, comme en DSFR (DSFRgeneralWidget.css). Les boutons Classic
+ * étant déjà accolés, il suffit de retirer l'arrondi du côté où ils se touchent et de
+ * remplacer les deux bordures par un filet, comme entre « Zoomer » et « Dézoomer ».
+ * vertical-align: top évite l'interstice de 1px que crée l'alignement sur la ligne de base
+ * des boutons inline-block une fois la bordure modifiée.
+ */
+.gpf-button-no-gutter:has(+ .gpf-widget-button) > .gpf-btn-icon {
+  vertical-align: top;
+  border-bottom: unset;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.gpf-button-no-gutter + .gpf-widget-button > .gpf-btn-icon {
+  vertical-align: top;
+  border-top: 1px solid rgba(255, 255, 255, 0.4);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
 /****************/
 /* Calc waiting */
 /****************/
