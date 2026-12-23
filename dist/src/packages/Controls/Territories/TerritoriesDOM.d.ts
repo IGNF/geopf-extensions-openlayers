@@ -9,6 +9,7 @@ declare namespace TerritoriesDOM {
     function _createTerritoriesPanelOptionsElement(title: any, description: any): ChildNode | null;
     function _createTerritoriesPanelMenuViewsDivElement(title: any, description: any): HTMLDivElement;
     function _createTerritoriesButtonOpenMenuViewsElement(title: any, description: any): HTMLButtonElement;
+    function _focusTerritoriesViewsClassic(): void;
     function _createTerritoriesPanelMenuViewsElement(title: any): HTMLDialogElement;
     function _createTerritoriesMenuAddViewElement(title: any): ChildNode | null;
     function _createTerritoriesMenuListViewElement(): ChildNode | null;
