@@ -29,14 +29,13 @@ var ContextMenuDOM = {
     _createClassicContextMenuButton : function () {
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "GPshowAdvancedToolPicto gpf-context-menu-trigger";
+        button.className = "GPshowOpen GPshowAdvancedToolPicto gpf-btn gpf-btn--tertiary gpf-btn-icon gpf-context-menu-trigger";
         button.title = "Actions au centre de la carte";
         button.setAttribute("aria-label", button.title);
         button.setAttribute("aria-controls", this.contextmenu.element.id);
         button.setAttribute("aria-expanded", "false");
         const icon = document.createElement("span");
         icon.setAttribute("aria-hidden", "true");
-        icon.textContent = "⋯";
         button.appendChild(icon);
         button.addEventListener("click", () => {
             if (this.contextmenu.isOpen()) {
@@ -66,6 +65,7 @@ var ContextMenuDOM = {
     _prepareClassicContextMenu : function (pixel) {
         const menu = this.contextmenu.element;
         const fit = () => {
+            // ol-contextmenu estime la hauteur avec lineHeight, incorrect pour les boutons de 44 px.
             const [width, height] = this.getMap().getSize();
             const [x, y] = pixel;
             const style = menu.style;
@@ -97,7 +97,7 @@ var ContextMenuDOM = {
         });
         menu.scrollTop = 0;
         fit();
-        this.buttonClassicContextMenu.setAttribute("aria-expanded", "true");
+        this.buttonClassicContextMenu?.setAttribute("aria-expanded", "true");
         menu.querySelector("button")?.focus({ preventScroll : true });
     },
 

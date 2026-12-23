@@ -29,6 +29,7 @@ async function setup (page, theme, size, options = {}) {
         Gp.Services.reverseGeocode = (request) => {
             (window.geocodeRequests ||= {})[request.index] = request;
         };
+        window.contextMenuControl = control;
         map.addControl(control);
         map.updateSize();
         map.renderSync();
@@ -76,6 +77,9 @@ test("ContextMenu Classic : clavier, sous-menu, bords et fermeture", async ({ pa
     const point = menu.getByRole("button", { name : "Adresse / Coordonnées" });
     await expect(point).toBeFocused();
     await expect(point).toHaveCSS("outline-style", "solid");
+    await point.hover();
+    await expect(point.locator("..")).toHaveCSS("color", "rgb(51, 51, 51)");
+    await expect(point.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.keyboard.press("Tab");
     const submenu = menu.getByRole("button", { name : "Autres actions" });
     await expect(submenu).toBeFocused();
@@ -147,13 +151,19 @@ test.describe("ContextMenu sur mobile", () => {
         await trigger.tap();
         await page.getByRole("button", { name : "Adresse / Coordonnées" }).tap();
         const panel = page.getByRole("dialog", { name : "Adresse et coordonnées" });
-        await expectInside(panel, page.locator("#map"));
+        const bounds = await panel.boundingBox();
+        const viewport = page.viewportSize();
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.y).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
         await expect(panel.getByRole("status").filter({ hasText : "recherche en cours" })).toHaveCount(3);
         await page.evaluate(() => {
             window.altitudeRequest.onSuccess({ elevations : [{ z : 123 }] });
             window.geocodeRequests.CadastralParcel.onSuccess({ locations : [] });
             window.geocodeRequests.StreetAddress.onSuccess({ locations : [{ placeAttributes : { label : "Rue de la carte" } }] });
         });
+
         await expect(panel.getByText("Altitude : 123 m")).toBeVisible();
         await expect(panel.getByText("Parcelle : aucun résultat")).toBeVisible();
         await expect(panel.getByText("Adresse : Rue de la carte")).toBeVisible();
@@ -171,4 +181,44 @@ test.describe("ContextMenu sur mobile", () => {
         await expect(panel).toBeHidden();
         await expect(trigger).toBeFocused();
     });
+});
+
+test("ContextMenu : retrait et réajout du contrôle", async ({ page }, testInfo) => {
+    await setup(page, testInfo.project.name, [600, 400]);
+    await page.evaluate(() => {
+        const { __map : map, contextMenuControl : control } = window;
+        map.removeControl(control);
+        map.addControl(control);
+    });
+    expect(await page.evaluate(() => {
+        const { __map : map, contextMenuControl : control } = window;
+        return {
+            controls : map.getControls().getArray().filter((item) => item === control.contextmenu).length,
+            overlays : map.getOverlays().getArray().filter((item) => item === control._marker).length
+        };
+    })).toEqual({ controls : 1, overlays : 1 });
+    await page.locator("#map").click({ button : "right", position : { x : 250, y : 180 } });
+    await expect(page.locator(".ol-ctx-menu-container").getByText("Adresse / Coordonnées")).toBeVisible();
+});
+
+test("ContextMenu Classic : bouton et gutter", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "classic");
+    await setup(page, "classic", [600, 400], { position : "top-left", gutter : false });
+    const trigger = page.getByRole("button", { name : "Actions au centre de la carte" });
+    await expect(trigger.locator("..")).toHaveClass(/gpf-widget-button/);
+    await expect(trigger.locator("..")).toHaveClass(/gpf-button-no-gutter/);
+    await expect(trigger).toHaveCSS("width", "32px");
+});
+
+test("ContextMenu : données de service affichées comme texte", async ({ page }, testInfo) => {
+    const theme = testInfo.project.name;
+    await setup(page, theme, [600, 400]);
+    await page.locator("#map").click({ button : "right", position : { x : 250, y : 180 } });
+    await page.locator(".ol-ctx-menu-container").getByText("Adresse / Coordonnées").click();
+    await page.evaluate(() => window.geocodeRequests.StreetAddress.onSuccess({
+        locations : [{ placeAttributes : { label : "<img src=x>" } }]
+    }));
+    const text = theme === "classic" ? "Adresse : <img src=x>" : "<img src=x>";
+    await expect(page.getByText(text, { exact : true })).toBeVisible();
+    await expect(page.locator(".point-info-content img")).toHaveCount(0);
 });

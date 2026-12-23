@@ -123,7 +123,7 @@ class ContextMenu extends Control {
                 this.addEventsListeners();
             }
         } else {
-            if (!this.isDSFR && this.getMap()) {
+            if (this.getMap()) {
                 this.contextmenu.closeMenu();
                 this.getMap().removeControl(this.contextmenu);
                 this.getMap().removeOverlay(this._marker);
@@ -206,6 +206,8 @@ class ContextMenu extends Control {
         /** @private */
         this.buttonContextMenuShow = null;
         /** @private */
+        this.buttonClassicContextMenu = null;
+        /** @private */
         this.panelContextMenuContainer = null;
         /** @private */
         this.panelContextMenuHeaderContainer = null; // usefull for the dragNdrop
@@ -260,16 +262,37 @@ class ContextMenu extends Control {
             }
         );
         if (!this.isDSFR) {
-            const menu = this.contextmenu.element;
-            menu.id = this._addUID("GPcontextMenu");
-            menu.classList.add("gpf-context-menu", "gpf-widget");
-            menu.addEventListener("pointerdown", (event) => event.stopPropagation());
-            menu.addEventListener("keydown", (event) => {
-                if (event.key === "Escape") {
-                    event.stopPropagation();
-                    this.contextmenu.closeMenu();
-                }
-            });
+            this._initClassicContextMenu();
+        }
+    }
+
+    _onEscapeClassic (element, close) {
+        element.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                event.stopPropagation();
+                close();
+            }
+        });
+    }
+
+    _initClassicContextMenu () {
+        const menu = this.contextmenu.element;
+        menu.id = this._addUID("GPcontextMenu");
+        menu.classList.add("GPwidget", "gpf-context-menu", "gpf-widget");
+        this._onEscapeClassic(menu, () => this.contextmenu.closeMenu());
+    }
+
+    _initClassicContainer (container, panel, header) {
+        container.classList.add("gpf-widget-button", "gpf-mobile-fullscreen");
+        if (this.options.gutter === false) {
+            container.classList.add("gpf-button-no-gutter");
+        }
+        header._title.id = this._addUID("GPpointInfoTitle");
+        panel.setAttribute("aria-labelledby", header._title.id);
+        this._onEscapeClassic(panel, () => header._closeBtn.click());
+        if (this.auto) {
+            this.buttonClassicContextMenu = this._createClassicContextMenuButton();
+            container.appendChild(this.buttonClassicContextMenu);
         }
     }
 
@@ -307,19 +330,7 @@ class ContextMenu extends Control {
         container.appendChild(pointInfoPanel);
 
         if (!this.isDSFR) {
-            container.classList.add("gpf-point-info-classic");
-            pointInfoPanelHeader._title.id = this._addUID("GPpointInfoTitle");
-            pointInfoPanel.setAttribute("aria-labelledby", pointInfoPanelHeader._title.id);
-            pointInfoPanel.addEventListener("keydown", (event) => {
-                if (event.key === "Escape") {
-                    event.stopPropagation();
-                    pointInfoPanelHeader._closeBtn.click();
-                }
-            });
-            if (this.auto) {
-                this.buttonClassicContextMenu = this._createClassicContextMenuButton();
-                container.appendChild(this.buttonClassicContextMenu);
-            }
+            this._initClassicContainer(container, pointInfoPanel, pointInfoPanelHeader);
         }
 
         logger.log(container);
@@ -599,8 +610,13 @@ class ContextMenu extends Control {
                 row.textContent = label + " : recherche en cours…";
             }
         }
-        const setStatus = (row, message) => {
-            row.textContent = labels.get(row) + " : " + message;
+        const write = (row, value) => {
+            row.textContent = (classic || row !== address) ? labels.get(row) + " : " + value : value;
+        };
+        const fail = (row, message) => {
+            if (classic) {
+                write(row, message);
+            }
         };
 
         var altiOptions = {
@@ -612,22 +628,14 @@ class ContextMenu extends Control {
 
                     if (typeof z === "number") {
                         const value = (z < this.options.minElevation ? "---" : z) + " m";
-                        if (classic) {
-                            setStatus(altitude, value);
-                        } else {
-                            altitude.innerHTML = "Altitude : " + value;
-                        }
+                        write(altitude, value);
                         return;
                     }
                 }
-                if (classic) {
-                    setStatus(altitude, "aucun résultat");
-                }
+                fail(altitude, "aucun résultat");
             }.bind(this),
             onFailure : function () {
-                if (classic) {
-                    setStatus(altitude, "service indisponible");
-                }
+                fail(altitude, "service indisponible");
             },
             // spécifique au service
             positions : [{ lon : clickedCoordinate[0], lat : clickedCoordinate[1] }],
@@ -642,19 +650,13 @@ class ContextMenu extends Control {
                 if (json.locations.length > 0) {
                     const attributes = json.locations[0].placeAttributes;
                     const value = attributes.districtcode + " / " + attributes.section + " / " + attributes.number;
-                    if (classic) {
-                        setStatus(parcel, value);
-                    } else {
-                        parcel.innerHTML = "Parcelle : " + value;
-                    }
-                } else if (classic) {
-                    setStatus(parcel, "aucun résultat");
+                    write(parcel, value);
+                } else {
+                    fail(parcel, "aucun résultat");
                 }
             },
             onFailure : function () {
-                if (classic) {
-                    setStatus(parcel, "service indisponible");
-                }
+                fail(parcel, "service indisponible");
             },
             // spécifique au service
             position : { lon : clickedCoordinate[0], lat : clickedCoordinate[1] },
@@ -665,7 +667,7 @@ class ContextMenu extends Control {
         };
         Gp.Services.reverseGeocode(geocodageParcelOptions);
 
-        var getCommuneName = async function (addressFailed) {
+        var getCommuneName = async function () {
             let config = {
                 id : "LIMITES_ADMINISTRATIVES_EXPRESS.LATEST:commune",
                 layer : "LIMITES_ADMINISTRATIVES_EXPRESS.LATEST:commune",
@@ -683,31 +685,26 @@ class ContextMenu extends Control {
                 clickedCoordinate[1]
             );
             if (result.length) {
-                if (classic) {
-                    setStatus(address, result[0].join(", "));
-                } else {
-                    address.innerHTML = result[0].join(", ");
-                }
-            } else if (classic) {
-                setStatus(address, addressFailed ? "service indisponible" : "aucun résultat");
+                write(address, result[0].join(", "));
+                return true;
             }
+            return false;
         };
 
         const fallbackAddress = (addressFailed) => {
-            const request = getCommuneName(addressFailed);
-            if (classic) {
-                request.catch(() => setStatus(address, "service indisponible"));
-            }
+            getCommuneName()
+                .then((found) => {
+                    if (!found) {
+                        fail(address, addressFailed ? "service indisponible" : "aucun résultat");
+                    }
+                })
+                .catch(() => fail(address, "service indisponible"));
         };
         var geocodageAdressOptions = {
             onSuccess : function (json) {
                 if (json.locations.length > 0) {
                     const label = json.locations[0].placeAttributes.label;
-                    if (classic) {
-                        setStatus(address, label);
-                    } else {
-                        address.innerHTML = label;
-                    }
+                    write(address, label);
                 }
                 else {
                     fallbackAddress(false);
@@ -745,15 +742,6 @@ class ContextMenu extends Control {
         this.collapsed = !(opened === "true");
         const panel = this.panelPointInfoContainer;
         const restoreFocus = !this.isDSFR && this.collapsed && panel.contains(document.activeElement);
-        if (!this.isDSFR) {
-            panel.toggleAttribute("open", !this.collapsed);
-            const map = this.getMap();
-            if (!this.collapsed && map?.getViewport().contains(panel)) {
-                const [width, height] = map.getSize();
-                panel.style.setProperty("--point-info-max-width", Math.max(0, width - 56) + "px");
-                panel.style.setProperty("--point-info-max-height", Math.max(0, height - 56) + "px");
-            }
-        }
         if (this.collapsed) {
             this._marker.setPosition(undefined);
         }
@@ -790,9 +778,9 @@ class ContextMenu extends Control {
         const restoreFocus = !this.isDSFR && e.target.element.contains(document.activeElement);
         e.target.clear();
         if (!this.isDSFR) {
-            this.buttonClassicContextMenu.setAttribute("aria-expanded", "false");
+            this.buttonClassicContextMenu?.setAttribute("aria-expanded", "false");
             if (restoreFocus) {
-                this.buttonClassicContextMenu.focus({ preventScroll : true });
+                this.buttonClassicContextMenu?.focus({ preventScroll : true });
             }
         }
     }

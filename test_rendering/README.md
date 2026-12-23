@@ -135,9 +135,9 @@ Sur une plateforme sans références : `npm run test:update` une première fois 
 - Non couverts : Panoramax (script externe), Attribution (rien à afficher sans couche), Export (dépend d'un autre
   widget), Editor, LocationSelector.
 - ContextMenu : `npm test -- contextmenu.spec.mjs` vérifie le clic droit dans les deux thèmes,
-  ainsi que le clavier et le toucher émulé en Classic. Le bouton Classic « Actions au centre
-  de la carte » cible le centre ; le clic droit cible le lieu pointé. Les services du panneau
-  sont simulés.
+  ainsi que le clavier et le toucher émulé en Classic. Le scénario de rendu Classic capture le
+  menu et le panneau ouverts sur la carte. Le bouton « Actions au centre de la carte » cible le
+  centre ; le clic droit cible le lieu pointé. Les services du panneau sont simulés.
 - Légendes et Territoires sont testés en DSFR uniquement : le thème Classic les masque (`display: none`).
 - Isocurve, Route, ElevationPath : les résultats viennent de services simulés (valeurs fictives mais déterministes).
 - Mesures : le clic sur le bouton active l'outil, il n'y a pas de panneau à ouvrir.
