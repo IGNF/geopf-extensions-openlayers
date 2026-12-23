@@ -5,11 +5,6 @@
     background-position: center;
     height: 32px;
     width: 32px;
-    /* boutons empilés sans interstice (alignement sur la ligne de base des inline-block) */
-    vertical-align: top;
-    border-bottom: unset;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
 }
 
 .GPzoomOut {
@@ -19,11 +14,6 @@
     background-position: center;
     height: 32px;
     width: 32px;
-    vertical-align: top;
-    /* filet de séparation, de la couleur de la bordure Classic (GPshowAdvancedToolPicto) */
-    border-top: 1px solid rgba(255, 255, 255, 0.4);
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
 }
 
 .GPzoomIn:hover, .GPzoomOut:hover {
