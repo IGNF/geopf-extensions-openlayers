@@ -25,6 +25,7 @@ import Logger from "../../Utils/LoggerByDefault";
 // DOM
 import ContextMenuDOM from "./ContextMenuDOM";
 import PanelDOM from "../PanelDOM";
+import checkDsfr from "../Utils/CheckDsfr";
 import olContextMenu from "ol-contextmenu";
 import Widget from "../Widget";
 
@@ -122,6 +123,11 @@ class ContextMenu extends Control {
                 this.addEventsListeners();
             }
         } else {
+            if (this.getMap()) {
+                this.contextmenu.closeMenu();
+                this.getMap().removeControl(this.contextmenu);
+                this.getMap().removeOverlay(this._marker);
+            }
             // suppression des evenements sur la carte
             // pour les futurs suppressions de couche
             if (this.auto) {
@@ -131,6 +137,9 @@ class ContextMenu extends Control {
 
         // on appelle la méthode setMap originale d'OpenLayers
         super.setMap(map);
+        if (map && !this.isDSFR && this.options.position && !this.options.target) {
+            this.setPosition(this.options.position);
+        }
     }
 
     /**
@@ -164,6 +173,7 @@ class ContextMenu extends Control {
      */
     initialize (options) {
         this.uid = SelectorID.generate();
+        this.isDSFR = checkDsfr();
 
         // set default options
         this.options = {
@@ -195,6 +205,8 @@ class ContextMenu extends Control {
 
         /** @private */
         this.buttonContextMenuShow = null;
+        /** @private */
+        this.buttonClassicContextMenu = null;
         /** @private */
         this.panelContextMenuContainer = null;
         /** @private */
@@ -249,6 +261,61 @@ class ContextMenu extends Control {
                 items : contextMenuItems
             }
         );
+        if (!this.isDSFR) {
+            this._initClassicContextMenu();
+        }
+    }
+
+    /**
+     * Classic : ferme le menu ou le panneau avec la touche Échap
+     *
+     * @param {HTMLElement} element - Élément qui reçoit les événements clavier.
+     * @param {Function} close - Fonction de fermeture appelée sur Échap.
+     * @private
+     */
+    _onEscapeClassic (element, close) {
+        element.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                event.stopPropagation();
+                close();
+            }
+        });
+    }
+
+    /**
+     * Classic : identifie le menu ol-contextmenu, lui applique les styles
+     * du socle (GPwidget) et le rend fermable au clavier
+     *
+     * @private
+     */
+    _initClassicContextMenu () {
+        const menu = this.contextmenu.element;
+        menu.id = this._addUID("GPcontextMenu");
+        menu.classList.add("GPwidget", "gpf-context-menu", "gpf-widget");
+        this._onEscapeClassic(menu, () => this.contextmenu.closeMenu());
+    }
+
+    /**
+     * Classic : options gutter et plein écran mobile du conteneur, nom et
+     * fermeture au clavier du panneau, bouton « Actions au centre de la carte »
+     *
+     * @param {HTMLElement} container - Conteneur principal du widget.
+     * @param {HTMLElement} panel - Panneau d'informations (dialog).
+     * @param {HTMLElement} header - En-tête du panneau (PanelDOM).
+     * @private
+     */
+    _initClassicContainer (container, panel, header) {
+        container.classList.add("gpf-widget-button", "gpf-mobile-fullscreen");
+        if (this.options.gutter === false) {
+            container.classList.add("gpf-button-no-gutter");
+        }
+        header._title.id = this._addUID("GPpointInfoTitle");
+        panel.setAttribute("aria-labelledby", header._title.id);
+        this._onEscapeClassic(panel, () => header._closeBtn.click());
+        if (this.auto) {
+            this.buttonClassicContextMenu = this._createClassicContextMenuButton();
+            container.appendChild(this.buttonClassicContextMenu);
+        }
     }
 
     /**
@@ -284,6 +351,10 @@ class ContextMenu extends Control {
 
         container.appendChild(pointInfoPanel);
 
+        if (!this.isDSFR) {
+            this._initClassicContainer(container, pointInfoPanel, pointInfoPanelHeader);
+        }
+
         logger.log(container);
 
         return container;
@@ -312,7 +383,8 @@ class ContextMenu extends Control {
             this.onCloseContextMenu(evt);
         };
         this._onDocumentClick = (event) => {
-            if (!this.container.contains(event.target)) {
+            if (!this.container.contains(event.target) &&
+                (this.isDSFR || !this.contextmenu.element.contains(event.target))) {
                 this.contextmenu.closeMenu();
             }
         };
@@ -548,6 +620,27 @@ class ContextMenu extends Control {
         this.panelPointInfoEntriesContainer.appendChild(parcel);
         this.panelPointInfoEntriesContainer.appendChild(altitude);
 
+        const classic = !this.isDSFR;
+        const labels = new Map([
+            [address, "Adresse"],
+            [parcel, "Parcelle"],
+            [altitude, "Altitude"]
+        ]);
+        if (classic) {
+            for (const [row, label] of labels) {
+                row.setAttribute("role", "status");
+                row.textContent = label + " : recherche en cours…";
+            }
+        }
+        const write = (row, value) => {
+            row.textContent = (classic || row !== address) ? labels.get(row) + " : " + value : value;
+        };
+        const fail = (row, message) => {
+            if (classic) {
+                write(row, message);
+            }
+        };
+
         var altiOptions = {
             rawResponse : false, // true|false
             scope : null, // this
@@ -556,11 +649,16 @@ class ContextMenu extends Control {
                     const z = json.elevations[0].z;
 
                     if (typeof z === "number") {
-                        altitude.innerHTML = "Altitude : " + (z < this.options.minElevation ? "---" : z) + " m";
+                        const value = (z < this.options.minElevation ? "---" : z) + " m";
+                        write(altitude, value);
+                        return;
                     }
                 }
+                fail(altitude, "aucun résultat");
             }.bind(this),
-            onFailure : function (error) { },
+            onFailure : function () {
+                fail(altitude, "service indisponible");
+            },
             // spécifique au service
             positions : [{ lon : clickedCoordinate[0], lat : clickedCoordinate[1] }],
             outputFormat : "json", // json|xml
@@ -572,10 +670,16 @@ class ContextMenu extends Control {
         var geocodageParcelOptions = {
             onSuccess : function (json) {
                 if (json.locations.length > 0) {
-                    parcel.innerHTML = "Parcelle : " + json.locations[0].placeAttributes.districtcode + " / " + json.locations[0].placeAttributes.section + " / " + json.locations[0].placeAttributes.number;
+                    const attributes = json.locations[0].placeAttributes;
+                    const value = attributes.districtcode + " / " + attributes.section + " / " + attributes.number;
+                    write(parcel, value);
+                } else {
+                    fail(parcel, "aucun résultat");
                 }
             },
-            onFailure : function (error) { },
+            onFailure : function () {
+                fail(parcel, "service indisponible");
+            },
             // spécifique au service
             position : { lon : clickedCoordinate[0], lat : clickedCoordinate[1] },
             searchGeometry : { type : "Circle", coordinates : [clickedCoordinate[0], clickedCoordinate[1]], radius : 100 },
@@ -603,21 +707,33 @@ class ContextMenu extends Control {
                 clickedCoordinate[1]
             );
             if (result.length) {
-                address.innerHTML = result[0].join(", ");
+                write(address, result[0].join(", "));
+                return true;
             }
+            return false;
         };
 
+        const fallbackAddress = (addressFailed) => {
+            getCommuneName()
+                .then((found) => {
+                    if (!found) {
+                        fail(address, addressFailed ? "service indisponible" : "aucun résultat");
+                    }
+                })
+                .catch(() => fail(address, "service indisponible"));
+        };
         var geocodageAdressOptions = {
             onSuccess : function (json) {
                 if (json.locations.length > 0) {
-                    address.innerHTML = json.locations[0].placeAttributes.label;
+                    const label = json.locations[0].placeAttributes.label;
+                    write(address, label);
                 }
                 else {
-                    getCommuneName();
+                    fallbackAddress(false);
                 }
             },
             onFailure : function (error) {
-                getCommuneName();
+                fallbackAddress(true);
             },
             // spécifique au service
             position : { lon : clickedCoordinate[0], lat : clickedCoordinate[1] },
@@ -646,6 +762,8 @@ class ContextMenu extends Control {
         logger.trace(e);
         var opened = this.buttonPointInfoShow.ariaPressed;
         this.collapsed = !(opened === "true");
+        const panel = this.panelPointInfoContainer;
+        const restoreFocus = !this.isDSFR && this.collapsed && panel.contains(document.activeElement);
         if (this.collapsed) {
             this._marker.setPosition(undefined);
         }
@@ -653,6 +771,13 @@ class ContextMenu extends Control {
         // on recalcule la position
         if (this.options.position && !this.collapsed) {
             this.updatePosition(this.options.position);
+        }
+        if (!this.isDSFR) {
+            if (!this.collapsed) {
+                this.panelPointInfoHeaderContainer._closeBtn.focus({ preventScroll : true });
+            } else if (restoreFocus) {
+                this.buttonClassicContextMenu?.focus({ preventScroll : true });
+            }
         }
     }
 
@@ -672,7 +797,14 @@ class ContextMenu extends Control {
      * @private
      */
     onCloseContextMenu (e) {
+        const restoreFocus = !this.isDSFR && e.target.element.contains(document.activeElement);
         e.target.clear();
+        if (!this.isDSFR) {
+            this.buttonClassicContextMenu?.setAttribute("aria-expanded", "false");
+            if (restoreFocus) {
+                this.buttonClassicContextMenu?.focus({ preventScroll : true });
+            }
+        }
     }
 
     /**
@@ -745,6 +877,9 @@ class ContextMenu extends Control {
         var contextMenuItems = e.this.getAvailableContextMenuControls();
         e.target.clear();
         e.target.extend(contextMenuItems);
+        if (!this.isDSFR) {
+            this._prepareClassicContextMenu(e.pixel);
+        }
         addMenuToolsEventListeners();
     }
 

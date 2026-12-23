@@ -17,6 +17,43 @@ const TERRITORIES_CONFIG_URL = "/data/config-territories.json";
 
 export default [
     {
+        id : "contextmenu",
+        label : "Menu contextuel",
+        control : "ContextMenu",
+        themes : ["classic"],
+        position : "top-left",
+        skip : { alone : "Le menu contextuel nécessite une carte visible" },
+        setup : async ({ map }) => {
+            window.Gp.Services.getAltitude = (request) => request.onSuccess({ elevations : [{ z : 123 }] });
+            window.Gp.Services.reverseGeocode = (request) => {
+                const attributes = request.index === "StreetAddress"
+                    ? { label : "Rue de la carte" }
+                    : { districtcode : "123", section : "AB", number : "45" };
+                request.onSuccess({ locations : [{ placeAttributes : attributes }] });
+            };
+            await new Promise((resolve) => {
+                map.once("rendercomplete", resolve);
+                map.render();
+            });
+        },
+        steps : [
+            {
+                name : "menu",
+                async run ({ page }) {
+                    await page.getByRole("button", { name : "Actions au centre de la carte" }).click();
+                    await page.getByRole("button", { name : "Adresse / Coordonnées" }).waitFor();
+                }
+            },
+            {
+                name : "panneau",
+                async run ({ page }) {
+                    await page.getByRole("button", { name : "Adresse / Coordonnées" }).click();
+                    await page.getByText("Adresse : Rue de la carte").waitFor();
+                }
+            }
+        ]
+    },
+    {
         id : "zoom",
         label : "Zoom",
         control : "GeoportalZoom",
