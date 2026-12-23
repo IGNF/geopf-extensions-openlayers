@@ -16,6 +16,7 @@ import SelectorID from "../../Utils/SelectorID";
 import Logger from "../../Utils/LoggerByDefault";
 import Draggable from "../../Utils/Draggable";
 import { sanitizeHtml } from "../../Utils/Sanitize";
+import checkDsfr from "../Utils/CheckDsfr";
 
 import TerritoriesJson from "./Territories.json";
 
@@ -686,7 +687,13 @@ class Territories extends Control {
             if (zoom) {
                 map.getView().setZoom(zoom);
             }
+            // Classic : la tuile choisie au clavier disparaît avec le panneau,
+            // le focus revient sur le bouton d'ouverture
+            var focusInPanel = !checkDsfr() && this.panelTerritoriesContainer.contains(document.activeElement);
             this.setCollapse(true);
+            if (focusInPanel) {
+                this.buttonTerritoriesShow.focus();
+            }
             /**
              * event triggered when a territory is clicked
              *

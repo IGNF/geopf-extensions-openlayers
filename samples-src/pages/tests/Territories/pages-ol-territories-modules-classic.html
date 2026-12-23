@@ -1,0 +1,201 @@
+{{#extend "ol-sample-modules-layout"}}
+
+{{#content "vendor"}}
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlLayerSwitcher.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlLayerSwitcher.js"></script>
+        <link rel="stylesheet" href="{{ baseurl }}/dist/modules/GpfExtOlTerritories.css" />
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlTerritories.js"></script>
+        <script src="{{ baseurl }}/dist/modules/GpfExtOlLayers.js"></script>
+{{/content}}
+
+{{#content "head"}}
+        <title>Sample OpenLayers Territories (Classic)</title>
+{{/content}}
+
+{{#content "style"}}
+        <style>
+            div.map {
+                width: 100%;
+                height: 520px;
+                background-image:url("{{ resources }}/geoportail-waiting.gif");
+                background-position:center center;
+                background-repeat:no-repeat;
+            }
+            output {
+                display: block;
+                min-height: 1.5em;
+                margin: 8px 0 24px;
+                font-family: monospace;
+            }
+        </style>
+{{/content}}
+
+{{#content "body"}}
+            <h2>Sélecteur de territoires en mode Classic</h2>
+
+            <h3>Configuration standard : territoires par défaut, import et gestion des vues</h3>
+            <p>
+                Ouvrir le sélecteur (souris ou clavier : Tab puis Entrée), puis choisir un territoire
+                (clic, ou Tab puis Entrée / Espace) : la carte se cale sur son emprise (France métropolitaine,
+                Paris) ou sur son centre et son zoom (Crozon), le panneau se ferme et le focus revient sur
+                le bouton d'ouverture. Le territoire choisi, le centre et le zoom de la carte s'affichent sous la carte.
+            </p>
+            <p>
+                « Gérer les vues » : ajouter la vue actuelle (un nom vide ou déjà utilisé affiche une erreur),
+                supprimer un territoire de la liste (sa tuile disparaît et le compteur diminue), réordonner les
+                territoires par la poignée (souris), puis « Réinitialiser » pour retrouver la liste d'origine.
+                Le bouton ☰ de l'en-tête ouvre l'import d'un fichier JSON de territoires
+                (par exemple <a href="{{ resources }}/data/configuration/territories-custom.json">territories-custom.json</a>) :
+                « Appliquer » remplace la liste, ou la complète si « Compléter la liste » est cochée.
+            </p>
+            <div id="map-standard" class="map"></div>
+            <output id="log-standard" aria-live="polite"></output>
+
+            <h3>Configuration personnalisée : liste fournie par l'application, vignettes, 2 colonnes</h3>
+            <p>
+                Les territoires viennent d'un fichier de configuration (directions territoriales de l'IGN),
+                affichés en vignettes (vignette par défaut quand le territoire n'en a pas) sur 2 colonnes.
+                La case « Tuiles réduites » appelle <code>setReduce()</code> ; le bouton « Vider la liste »
+                appelle <code>removeTerritories()</code> pour vérifier le panneau sans territoire.
+            </p>
+            <p>
+                <input type="checkbox" id="reduce-custom">
+                <label for="reduce-custom">Tuiles réduites (nom uniquement)</label>
+                <button type="button" id="clear-custom">Vider la liste</button>
+            </p>
+            <div id="map-custom" class="map"></div>
+            <output id="log-custom" aria-live="polite"></output>
+{{/content}}
+
+{{#content "js"}}
+    <script>
+        var maps = {};
+        var territories = {};
+
+        // affiche sous la carte l'effet d'un événement du widget
+        var logEvents = function (control, map, outputId) {
+            var output = document.getElementById(outputId);
+            control.on("territories:change", function (e) {
+                var view = map.getView();
+                var center = ol.proj.toLonLat(view.getCenter()).map(function (v) {
+                    return v.toFixed(4);
+                });
+                output.textContent = "Territoire : " + e.territory.title +
+                    " — centre : " + center.join(", ") +
+                    " — zoom : " + view.getZoom().toFixed(2);
+            });
+            ["add", "remove", "reset", "order"].forEach(function (type) {
+                control.on("territories:" + type, function (e) {
+                    var detail = e.territory ? e.territory.title : e.territories.length + " territoire(s)";
+                    output.textContent = "territories:" + type + " — " + detail;
+                });
+            });
+        };
+
+        var createMap = function (target) {
+            document.getElementById(target).style.backgroundImage = "none";
+            var map = new ol.Map({
+                target : target,
+                view : new ol.View({
+                    center : [288074.8449901076, 6247982.515792289],
+                    zoom : 5
+                })
+            });
+            map.addLayer(new ol.layer.GeoportalWMTS({
+                layer : "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2"
+            }));
+            map.addControl(new ol.control.LayerSwitcher({
+                options : {
+                    position : "bottom-right"
+                }
+            }));
+            return map;
+        };
+
+        var createStandard = function () {
+            var map = maps.standard = createMap("map-standard");
+            var control = territories.standard = new ol.control.Territories({
+                position : "top-right",
+                collapsed : true,
+                auto : true,
+                tiles : 0,
+                upload : {
+                    active : true,
+                    title : "Configuration de l'outil",
+                    description : "Modifier la configuration"
+                },
+                view : {
+                    active : true,
+                    title : "Gérer les vues",
+                    description : "Modifier la vue"
+                }
+            });
+            logEvents(control, map, "log-standard");
+            map.addControl(control);
+            // territoire défini par son emprise
+            control.setTerritory({
+                id : "PAR",
+                title : "Paris",
+                description : "Paris intra-muros",
+                bbox : [2.21, 48.8, 2.43, 48.92],
+                icon : "{{ resources }}/data/PAR.png"
+            });
+            // territoire défini par un point et un zoom
+            control.setTerritory({
+                id : "CRZ",
+                title : "Crozon",
+                description : "Presqu'île de Crozon",
+                point : [-4.5, 48.2],
+                zoom : 11,
+                icon : "{{ resources }}/data/CRZ.png"
+            });
+        };
+
+        var createCustom = function () {
+            fetch("{{ resources }}/data/configuration/territories-custom.json")
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("Erreur de récupération du JSON !");
+                    }
+                    return response.json();
+                })
+                .then(function (data) {
+                    var map = maps.custom = createMap("map-custom");
+                    var control = territories.custom = new ol.control.Territories({
+                        position : "bottom-left",
+                        collapsed : true,
+                        thumbnail : true,
+                        reduce : false,
+                        tiles : 2,
+                        territories : data
+                    });
+                    logEvents(control, map, "log-custom");
+                    map.addControl(control);
+
+                    document.getElementById("reduce-custom").addEventListener("change", function (e) {
+                        control.setReduce(e.target.checked);
+                    });
+                    document.getElementById("clear-custom").addEventListener("click", function () {
+                        control.removeTerritories();
+                    });
+                })
+                .catch(function (e) {
+                    console.error(e);
+                });
+        };
+
+        Gp.Services.getConfig({
+            customConfigFile : "{{ configurl }}",
+            callbackSuffix : "",
+            timeOut : 20000,
+            onSuccess : function () {
+                createStandard();
+                createCustom();
+            },
+            onFailure : (e) => {
+                console.error(e);
+            }
+        });
+    </script>
+{{/content}}
+{{/extend}}
