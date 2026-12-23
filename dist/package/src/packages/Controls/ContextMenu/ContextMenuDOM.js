@@ -1,4 +1,3 @@
-import LayerImport from "../LayerImport/LayerImport";
 import CopyButton from "../../UI/CopyButton";
 
 var title = "contextMenu";
@@ -25,6 +24,81 @@ var ContextMenuDOM = {
         container.id = this._addUID("GPpointInfo");
         container.className = "GPpointInfo GPwidget gpf-widget";
         return container;
+    },
+
+    _createClassicContextMenuButton : function () {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "GPshowOpen GPshowAdvancedToolPicto gpf-btn gpf-btn--tertiary gpf-btn-icon gpf-context-menu-trigger";
+        button.title = "Actions au centre de la carte";
+        button.setAttribute("aria-label", button.title);
+        button.setAttribute("aria-controls", this.contextmenu.element.id);
+        button.setAttribute("aria-expanded", "false");
+        const icon = document.createElement("span");
+        icon.setAttribute("aria-hidden", "true");
+        button.appendChild(icon);
+        button.addEventListener("click", () => {
+            if (this.contextmenu.isOpen()) {
+                this.contextmenu.closeMenu();
+                return;
+            }
+            const map = this.getMap();
+            if (map) {
+                const bounds = map.getViewport().getBoundingClientRect();
+                // Même parcours et mêmes coordonnées qu'un clic droit au centre de la carte.
+                map.getOverlayContainer().dispatchEvent(new MouseEvent("contextmenu", {
+                    button : 2,
+                    bubbles : true,
+                    cancelable : true,
+                    clientX : bounds.left + bounds.width / 2,
+                    clientY : bounds.top + bounds.height / 2
+                }));
+            }
+        });
+        return button;
+    },
+
+    /**
+     * Rend les entrées ol-contextmenu activables au clavier sans changer leurs callbacks.
+     * @param {Number[]} pixel - Point d'ouverture dans le viewport OpenLayers.
+     */
+    _prepareClassicContextMenu : function (pixel) {
+        const menu = this.contextmenu.element;
+        const fit = () => {
+            // ol-contextmenu estime la hauteur avec lineHeight, incorrect pour les boutons de 44 px.
+            const [width, height] = this.getMap().getSize();
+            const [x, y] = pixel;
+            const style = menu.style;
+            const clamp = (start, end) => Math.max(4, Math.min(start, end - 4));
+            const w = menu.offsetWidth;
+            const h = menu.offsetHeight;
+            style.left = clamp(x + w + 4 <= width ? x + 4 : x - w - 4, width - w) + "px";
+            style.top = clamp(y + h + 4 <= height ? y + 4 : y - h - 4, height - h) + "px";
+        };
+        menu.querySelectorAll("li:not(.ol-ctx-menu-separator)").forEach((item) => {
+            const label = item.firstElementChild;
+            const submenu = label.nextElementSibling;
+            const button = document.createElement("button");
+            button.type = "button";
+            label.replaceWith(button);
+            button.append(label);
+            if (submenu) {
+                submenu.id = item.id + "-submenu";
+                submenu.hidden = true;
+                button.setAttribute("aria-controls", submenu.id);
+                button.setAttribute("aria-expanded", "false");
+                button.addEventListener("click", () => {
+                    submenu.hidden = !submenu.hidden;
+                    button.setAttribute("aria-expanded", String(!submenu.hidden));
+                    fit();
+                    button.scrollIntoView({ block : "nearest" });
+                });
+            }
+        });
+        menu.scrollTop = 0;
+        fit();
+        this.buttonClassicContextMenu?.setAttribute("aria-expanded", "true");
+        menu.querySelector("button")?.focus({ preventScroll : true });
     },
 
     // ################################################################### //

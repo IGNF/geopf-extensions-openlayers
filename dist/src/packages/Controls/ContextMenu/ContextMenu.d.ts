@@ -126,6 +126,7 @@ declare class ContextMenu extends Control {
      */
     private initialize;
     uid: number | undefined;
+    isDSFR: boolean | undefined;
     options: {
         collapsed: boolean;
         draggable: boolean;
@@ -148,6 +149,8 @@ declare class ContextMenu extends Control {
     auto: boolean | undefined;
     /** @private */
     private buttonContextMenuShow;
+    /** @private */
+    private buttonClassicContextMenu;
     /** @private */
     private panelContextMenuContainer;
     /** @private */
@@ -177,6 +180,31 @@ declare class ContextMenu extends Control {
     private _marker;
     /** @type {olContextMenu} */
     contextmenu: olContextMenu | undefined;
+    /**
+     * Classic : ferme le menu ou le panneau avec la touche Échap
+     *
+     * @param {HTMLElement} element - Élément qui reçoit les événements clavier.
+     * @param {Function} close - Fonction de fermeture appelée sur Échap.
+     * @private
+     */
+    private _onEscapeClassic;
+    /**
+     * Classic : identifie le menu ol-contextmenu, lui applique les styles
+     * du socle (GPwidget) et le rend fermable au clavier
+     *
+     * @private
+     */
+    private _initClassicContextMenu;
+    /**
+     * Classic : options gutter et plein écran mobile du conteneur, nom et
+     * fermeture au clavier du panneau, bouton « Actions au centre de la carte »
+     *
+     * @param {HTMLElement} container - Conteneur principal du widget.
+     * @param {HTMLElement} panel - Panneau d'informations (dialog).
+     * @param {HTMLElement} header - En-tête du panneau (PanelDOM).
+     * @private
+     */
+    private _initClassicContainer;
     /**
      * Create control main container (DOM initialize)
      *
