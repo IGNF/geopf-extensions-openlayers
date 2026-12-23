@@ -25,6 +25,7 @@ import Logger from "../../Utils/LoggerByDefault";
 // DOM
 import ContextMenuDOM from "./ContextMenuDOM";
 import PanelDOM from "../PanelDOM";
+import checkDsfr from "../Utils/CheckDsfr";
 import olContextMenu from "ol-contextmenu";
 import Widget from "../Widget";
 
@@ -122,6 +123,11 @@ class ContextMenu extends Control {
                 this.addEventsListeners();
             }
         } else {
+            if (!this.isDSFR && this.getMap()) {
+                this.contextmenu.closeMenu();
+                this.getMap().removeControl(this.contextmenu);
+                this.getMap().removeOverlay(this._marker);
+            }
             // suppression des evenements sur la carte
             // pour les futurs suppressions de couche
             if (this.auto) {
@@ -131,6 +137,9 @@ class ContextMenu extends Control {
 
         // on appelle la méthode setMap originale d'OpenLayers
         super.setMap(map);
+        if (map && !this.isDSFR && this.options.position && !this.options.target) {
+            this.setPosition(this.options.position);
+        }
     }
 
     /**
@@ -164,6 +173,7 @@ class ContextMenu extends Control {
      */
     initialize (options) {
         this.uid = SelectorID.generate();
+        this.isDSFR = checkDsfr();
 
         // set default options
         this.options = {
@@ -249,6 +259,18 @@ class ContextMenu extends Control {
                 items : contextMenuItems
             }
         );
+        if (!this.isDSFR) {
+            const menu = this.contextmenu.element;
+            menu.id = this._addUID("GPcontextMenu");
+            menu.classList.add("gpf-context-menu", "gpf-widget");
+            menu.addEventListener("pointerdown", (event) => event.stopPropagation());
+            menu.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") {
+                    event.stopPropagation();
+                    this.contextmenu.closeMenu();
+                }
+            });
+        }
     }
 
     /**
@@ -284,6 +306,22 @@ class ContextMenu extends Control {
 
         container.appendChild(pointInfoPanel);
 
+        if (!this.isDSFR) {
+            container.classList.add("gpf-point-info-classic");
+            pointInfoPanelHeader._title.id = this._addUID("GPpointInfoTitle");
+            pointInfoPanel.setAttribute("aria-labelledby", pointInfoPanelHeader._title.id);
+            pointInfoPanel.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") {
+                    event.stopPropagation();
+                    pointInfoPanelHeader._closeBtn.click();
+                }
+            });
+            if (this.auto) {
+                this.buttonClassicContextMenu = this._createClassicContextMenuButton();
+                container.appendChild(this.buttonClassicContextMenu);
+            }
+        }
+
         logger.log(container);
 
         return container;
@@ -312,7 +350,8 @@ class ContextMenu extends Control {
             this.onCloseContextMenu(evt);
         };
         this._onDocumentClick = (event) => {
-            if (!this.container.contains(event.target)) {
+            if (!this.container.contains(event.target) &&
+                (this.isDSFR || !this.contextmenu.element.contains(event.target))) {
                 this.contextmenu.closeMenu();
             }
         };
@@ -548,6 +587,22 @@ class ContextMenu extends Control {
         this.panelPointInfoEntriesContainer.appendChild(parcel);
         this.panelPointInfoEntriesContainer.appendChild(altitude);
 
+        const classic = !this.isDSFR;
+        const labels = new Map([
+            [address, "Adresse"],
+            [parcel, "Parcelle"],
+            [altitude, "Altitude"]
+        ]);
+        if (classic) {
+            for (const [row, label] of labels) {
+                row.setAttribute("role", "status");
+                row.textContent = label + " : recherche en cours…";
+            }
+        }
+        const setStatus = (row, message) => {
+            row.textContent = labels.get(row) + " : " + message;
+        };
+
         var altiOptions = {
             rawResponse : false, // true|false
             scope : null, // this
@@ -556,11 +611,24 @@ class ContextMenu extends Control {
                     const z = json.elevations[0].z;
 
                     if (typeof z === "number") {
-                        altitude.innerHTML = "Altitude : " + (z < this.options.minElevation ? "---" : z) + " m";
+                        const value = (z < this.options.minElevation ? "---" : z) + " m";
+                        if (classic) {
+                            setStatus(altitude, value);
+                        } else {
+                            altitude.innerHTML = "Altitude : " + value;
+                        }
+                        return;
                     }
                 }
+                if (classic) {
+                    setStatus(altitude, "aucun résultat");
+                }
             }.bind(this),
-            onFailure : function (error) { },
+            onFailure : function () {
+                if (classic) {
+                    setStatus(altitude, "service indisponible");
+                }
+            },
             // spécifique au service
             positions : [{ lon : clickedCoordinate[0], lat : clickedCoordinate[1] }],
             outputFormat : "json", // json|xml
@@ -572,10 +640,22 @@ class ContextMenu extends Control {
         var geocodageParcelOptions = {
             onSuccess : function (json) {
                 if (json.locations.length > 0) {
-                    parcel.innerHTML = "Parcelle : " + json.locations[0].placeAttributes.districtcode + " / " + json.locations[0].placeAttributes.section + " / " + json.locations[0].placeAttributes.number;
+                    const attributes = json.locations[0].placeAttributes;
+                    const value = attributes.districtcode + " / " + attributes.section + " / " + attributes.number;
+                    if (classic) {
+                        setStatus(parcel, value);
+                    } else {
+                        parcel.innerHTML = "Parcelle : " + value;
+                    }
+                } else if (classic) {
+                    setStatus(parcel, "aucun résultat");
                 }
             },
-            onFailure : function (error) { },
+            onFailure : function () {
+                if (classic) {
+                    setStatus(parcel, "service indisponible");
+                }
+            },
             // spécifique au service
             position : { lon : clickedCoordinate[0], lat : clickedCoordinate[1] },
             searchGeometry : { type : "Circle", coordinates : [clickedCoordinate[0], clickedCoordinate[1]], radius : 100 },
@@ -585,7 +665,7 @@ class ContextMenu extends Control {
         };
         Gp.Services.reverseGeocode(geocodageParcelOptions);
 
-        var getCommuneName = async function () {
+        var getCommuneName = async function (addressFailed) {
             let config = {
                 id : "LIMITES_ADMINISTRATIVES_EXPRESS.LATEST:commune",
                 layer : "LIMITES_ADMINISTRATIVES_EXPRESS.LATEST:commune",
@@ -603,21 +683,38 @@ class ContextMenu extends Control {
                 clickedCoordinate[1]
             );
             if (result.length) {
-                address.innerHTML = result[0].join(", ");
+                if (classic) {
+                    setStatus(address, result[0].join(", "));
+                } else {
+                    address.innerHTML = result[0].join(", ");
+                }
+            } else if (classic) {
+                setStatus(address, addressFailed ? "service indisponible" : "aucun résultat");
             }
         };
 
+        const fallbackAddress = (addressFailed) => {
+            const request = getCommuneName(addressFailed);
+            if (classic) {
+                request.catch(() => setStatus(address, "service indisponible"));
+            }
+        };
         var geocodageAdressOptions = {
             onSuccess : function (json) {
                 if (json.locations.length > 0) {
-                    address.innerHTML = json.locations[0].placeAttributes.label;
+                    const label = json.locations[0].placeAttributes.label;
+                    if (classic) {
+                        setStatus(address, label);
+                    } else {
+                        address.innerHTML = label;
+                    }
                 }
                 else {
-                    getCommuneName();
+                    fallbackAddress(false);
                 }
             },
             onFailure : function (error) {
-                getCommuneName();
+                fallbackAddress(true);
             },
             // spécifique au service
             position : { lon : clickedCoordinate[0], lat : clickedCoordinate[1] },
@@ -646,6 +743,17 @@ class ContextMenu extends Control {
         logger.trace(e);
         var opened = this.buttonPointInfoShow.ariaPressed;
         this.collapsed = !(opened === "true");
+        const panel = this.panelPointInfoContainer;
+        const restoreFocus = !this.isDSFR && this.collapsed && panel.contains(document.activeElement);
+        if (!this.isDSFR) {
+            panel.toggleAttribute("open", !this.collapsed);
+            const map = this.getMap();
+            if (!this.collapsed && map?.getViewport().contains(panel)) {
+                const [width, height] = map.getSize();
+                panel.style.setProperty("--point-info-max-width", Math.max(0, width - 56) + "px");
+                panel.style.setProperty("--point-info-max-height", Math.max(0, height - 56) + "px");
+            }
+        }
         if (this.collapsed) {
             this._marker.setPosition(undefined);
         }
@@ -653,6 +761,13 @@ class ContextMenu extends Control {
         // on recalcule la position
         if (this.options.position && !this.collapsed) {
             this.updatePosition(this.options.position);
+        }
+        if (!this.isDSFR) {
+            if (!this.collapsed) {
+                this.panelPointInfoHeaderContainer._closeBtn.focus({ preventScroll : true });
+            } else if (restoreFocus) {
+                this.buttonClassicContextMenu?.focus({ preventScroll : true });
+            }
         }
     }
 
@@ -672,7 +787,14 @@ class ContextMenu extends Control {
      * @private
      */
     onCloseContextMenu (e) {
+        const restoreFocus = !this.isDSFR && e.target.element.contains(document.activeElement);
         e.target.clear();
+        if (!this.isDSFR) {
+            this.buttonClassicContextMenu.setAttribute("aria-expanded", "false");
+            if (restoreFocus) {
+                this.buttonClassicContextMenu.focus({ preventScroll : true });
+            }
+        }
     }
 
     /**
@@ -745,6 +867,9 @@ class ContextMenu extends Control {
         var contextMenuItems = e.this.getAvailableContextMenuControls();
         e.target.clear();
         e.target.extend(contextMenuItems);
+        if (!this.isDSFR) {
+            this._prepareClassicContextMenu(e.pixel);
+        }
         addMenuToolsEventListeners();
     }
 

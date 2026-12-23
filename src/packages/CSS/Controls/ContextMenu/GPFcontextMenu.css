@@ -44,6 +44,124 @@ button[id^="GPshowPointInfoPicto-"] {
     display: none;
 }
 
+/* Menu et panneau Classic ; les styles du thème et le parcours DSFR restent inchangés. */
+.gpf-point-info-classic > .gpf-context-menu-trigger {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font: bold 22px/1 Arial, sans-serif;
+}
+
+.gpf-point-info-classic > .gpf-context-menu-trigger[aria-expanded="true"] {
+    box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.gpf-point-info-classic > button[id^="GPshowPointInfoPicto-"][aria-pressed="true"] + dialog {
+    top: 48px;
+    left: 0;
+    margin: 0;
+    max-width: min(calc(100vw - 56px), var(--point-info-max-width, 350px));
+    max-height: min(calc(100dvh - 56px), var(--point-info-max-height, 100dvh));
+}
+
+.gpf-point-info-classic .point-info-content {
+    padding: 12px;
+    overflow-wrap: anywhere;
+}
+
+.gpf-point-info-classic .point-info-coordinates {
+    flex-wrap: wrap;
+}
+
+.ol-ctx-menu-container.gpf-context-menu {
+    max-width: calc(100% - 8px);
+    max-height: calc(100% - 8px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    background: #fff;
+    font: 14px/1.35 Arial, sans-serif;
+    font-size: 0.875rem !important;
+}
+
+.ol-ctx-menu-container.gpf-context-menu li {
+    padding: 0;
+    white-space: normal;
+    color: #222;
+}
+
+.ol-ctx-menu-container.gpf-context-menu li:hover {
+    background-color: transparent;
+}
+
+.gpf-context-menu li > button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-indent: 0;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.gpf-context-menu li > button:hover,
+.gpf-context-menu li > button[aria-expanded="true"] {
+    background: rgb(54 98 145 / 16%);
+}
+
+.gpf-context-menu li > button:focus-visible {
+    outline-offset: -2px;
+    background: rgb(54 98 145 / 10%);
+}
+
+.gpf-context-menu li.ol-ctx-menu-icon {
+    background-position: left 8px top 12px;
+}
+
+.gpf-context-menu .ol-ctx-menu-icon > button {
+    padding-left: 34px;
+}
+
+.ol-ctx-menu-container.gpf-context-menu li.ol-ctx-menu-submenu::after {
+    display: none;
+}
+
+.gpf-context-menu .ol-ctx-menu-submenu > button::after {
+    content: " ▸";
+}
+
+.gpf-context-menu .ol-ctx-menu-submenu > button[aria-expanded="true"]::after {
+    content: " ▾";
+}
+
+.ol-ctx-menu-container.gpf-context-menu li.ol-ctx-menu-submenu > ul {
+    position: static;
+    width: auto !important;
+    margin-left: 12px;
+    padding: 0 0 0 4px;
+    border: 0;
+    border-left: 1px solid #bbb;
+    box-shadow: none;
+    opacity: 1;
+    visibility: inherit;
+    transition: none;
+}
+
+.gpf-context-menu .ol-ctx-menu-separator hr {
+    display: block;
+    background: #bbb;
+}
+
+.ol-ctx-menu-container.gpf-context-menu.ol-ctx-menu-hidden {
+    display: none;
+}
 
 .ol-ctx-menu-container {
     border-radius: 0 !important;
